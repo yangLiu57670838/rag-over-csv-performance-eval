@@ -144,7 +144,7 @@ rag-statqa/
 | 9 | Run all experiments, fix seeds, save configs | full results table |
 | 10 | Read 30–50 wrong answers by hand and group them by cause | error types with examples |
 | 11–13 | Write the research report in `report.md` and make 2–3 charts | full draft, every number taken from `results/` |
-| 14 | Clean the README, link the report, test a fresh run, publish | one command reproduces the results |
+| 14 | Write the AI acknowledgement (section 10.1), clean the README, link the report, test a fresh run, publish | AI statement in `report.md` and README; one command reproduces the results |
 
 ## 10. Research report plan
 
@@ -157,7 +157,7 @@ The written result is `report.md` (about 4–6 pages). Reading notes stay in `pa
 - Open with the research question and three findings a reader can check in the tables.
 - Break results down by question type (lookup, compare, trend, aggregate, unanswerable). An overall average hides where RAG fails.
 - In the error section, quote real wrong answers and name the cause.
-- Close with a short note on where AI was used.
+- Close with an AI acknowledgement that follows section 10.1.
 
 | Section | Write this | Take it from |
 |---|---|---|
@@ -168,7 +168,33 @@ The written result is `report.md` (about 4–6 pages). Reading notes stay in `pa
 | 5. Error analysis | 30–50 wrong answers grouped by cause, each group with an example | Day-10 notes and run logs |
 | 6. Limits | Small benchmark, few datasets, many template questions | What was actually run |
 | 7. Conclusion | What the comparison showed, and what it does not show | Sections 4 and 5 |
-| AI use | What was written or coded with AI assistance | This project |
+| AI acknowledgement | What AI did for the writing, the figures, and the code, and how it was checked | Section 10.1 |
+
+### 10.1 AI acknowledgement
+
+Written on day 14, as the last part of `report.md`, and repeated in the README. Before writing it, check the application instructions: some universities require declaring any AI use in application materials such as research proposals and writing samples.
+
+**1. Writing (spelling and grammar).** Most journal policies do not require this. Add one sentence anyway: it costs nothing, shows integrity, and removes doubt if an AI-text detector flags the writing.
+
+> Generative AI (ChatGPT) was used only for spelling and grammar correction. All ideas, analysis, and text are the author's own.
+
+**2. Figures.**
+
+| Figure type | Rule |
+|---|---|
+| Results and data plots (charts, tables, metrics) | Never AI-generated. Make them from the code and `results/` (matplotlib). This is a research integrity issue. |
+| Method or architecture diagrams (the RAG pipeline) | Draw them yourself in draw.io, Excalidraw, TikZ, or Mermaid. AI may help write the Mermaid or TikZ code; you decide the content. |
+| Decorative or illustrative images | Leave them out. They look unprofessional in academic writing. |
+| Any AI image that is used | Label it in the caption ("Generated with …") and mention it in the statement. |
+
+**3. Code (AI-assisted coding).** Declare it. It is part of the research process, and good judgement about it is a strength.
+- Say what was yours and what the AI did. You designed the experiment (storage A/B/C, search methods, baselines, questions, metrics); the implementation was AI-assisted.
+- Say how it was checked: tests, manual review, and the one-command reproducible run.
+- Link the GitHub repo, with the README and `requirements.txt`, so reviewers can see it runs.
+- Understand every file before submitting. Interviewers will ask "why did you implement X this way?" or "what happens if…?". Not being able to explain your own code is the real risk, not the AI use.
+- Optional: one or two sentences on where AI coding helped and where it failed. That reflection is a research point in its own right.
+
+> Code was developed with AI assistance (Cursor). The author designed the system architecture, experiments, and evaluation; all generated code was reviewed, tested, and validated by the author. Source code is available at [GitHub URL].
 
 ## 11. Risks
 
@@ -186,4 +212,5 @@ The written result is `report.md` (about 4–6 pages). Reading notes stay in `pa
 - [ ] The results table covers all setups and question types
 - [ ] The error analysis has real examples
 - [ ] The research report (`report.md`) is finished and linked in the README
-- [ ] AI use is noted in the README and the report
+- [ ] The AI acknowledgement (section 10.1) is in the report and the README
+- [ ] Every chart comes from code and `results/`; no AI-generated figures
