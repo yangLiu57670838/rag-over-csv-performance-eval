@@ -45,6 +45,8 @@ Rules:
 - hybrid (both)
 - hybrid + reranker
 
+**No prompt rewrite before search.** Questions are already standalone, and they name the country and year (or the model). We do not run an LLM to rewrite, expand, or route the question before BM25 or vector search. A rewrite would also mix a second change into the storage and search comparison. The reranker stays after search.
+
 **Baselines:**
 - **No retrieval:** the LLM answers alone. This shows what it already remembers.
 - **Code tool:** the LLM writes pandas code and runs it on the CSV. This is the strong baseline.
@@ -105,6 +107,8 @@ About 8 columns keeps one row short. The header is repeated once per chunk, not 
 - **Made-up numbers:** the model gives a number when the right rows were not found, or in setup C.
 - **Refusal:** does it say "I don't know" for unanswerable questions?
 - **Cost and speed:** tokens and seconds per question.
+
+**No second LLM check on the answer.** The draft from the generate step is scored as-is against the gold value from the CSV. Accuracy, made-up numbers, and refusal are that check. A judge prompt for grounding, relevance, or policy would add another model call and mix a second change into the comparison.
 
 ## 8. Repo layout
 

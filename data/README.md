@@ -1,10 +1,92 @@
-<!--
-Purpose: log each download so a later run can match the same tables.
-Record the source URL, download date, dataset version, columns kept
-(about 8, less famous ones such as methane per person), and the year
-filter (1990 onward).
+# Data download log
 
-Raw and filtered CSVs are not committed. Rebuild them with data/download.py.
-Datasets: OWID CO₂ (main), OWID notable AI models (second shape),
-OWID energy (optional extra check).
--->
+Raw CSVs live in `data/raw/` and filtered tables in `data/processed/`.
+Neither directory is committed. Rebuild with:
+
+```
+python data/download.py
+python src/rag/01_load_data.py
+```
+
+Download date: 2026-12-07.
+Year filter: 1990 onward.
+Country tables keep rows with an ISO alpha-3 code, so continents,
+income groups, and world totals are dropped.
+
+## OWID CO₂ (main)
+
+OWID CO₂ and greenhouse gas emissions, country × year.
+
+- Source page: https://catalog.ourworldindata.org/emissions/owid_co2/
+- File URL: https://catalog.ourworldindata.org/garden/emissions/2026-11-10/owid_co2/owid_co2.csv
+- Version: 2026-11-10
+- Saved as: `data/raw/owid_co2.csv`
+- sha256: `17b29f71b22bceff11989d86b89e77e33cf3034e7ed2a2a8a168436e4a99d302`
+- Size: 21119886 bytes
+- Filtered rows: 8028 (223 countries, 1990–2025)
+- Filtered file: `data/processed/co2.csv` (not committed)
+
+Columns kept:
+
+- `country`
+- `year`
+- `methane_per_capita` (tonnes of CO₂-equivalent per person)
+- `nitrous_oxide_per_capita` (tonnes of CO₂-equivalent per person)
+- `cement_co2` (million tonnes)
+- `cement_co2_per_capita` (tonnes per person)
+- `flaring_co2_per_capita` (tonnes per person)
+- `land_use_change_co2_per_capita` (tonnes per person)
+- `share_global_cement_co2` (percent of global cement CO₂)
+- `temperature_change_from_n2o` (degrees Celsius of warming)
+
+## OWID notable AI models
+
+One row per notable model. OWID's chart uses this Epoch AI file.
+
+- Source page: https://ourworldindata.org/grapher/notable-ai-models
+- File URL: https://epoch.ai/data/notable_ai_models.csv
+- Version: notable-models CSV (no numbered release; sha256 is the snapshot)
+- Saved as: `data/raw/notable_ai_models.csv`
+- sha256: `05b26d3b445d1f6037aeb138ae2aed34bef5d0dc7146a512c9eb50a55ec436fc`
+- Size: 2299814 bytes
+- Filtered rows: 1060 (1060 models, 1990–2026)
+- Filtered file: `data/processed/ai_models.csv` (not committed)
+
+Columns kept:
+
+- `model`
+- `publication_year`
+- `organization`
+- `domain`
+- `country`
+- `parameters` (parameter count)
+- `training_compute_flop` (floating-point operations)
+- `citations` (citation count)
+
+## OWID energy (optional)
+
+OWID energy, country × year. Optional extra check.
+
+- Source page: https://catalog.ourworldindata.org/energy/owid_energy/
+- File URL: https://catalog.ourworldindata.org/garden/energy/2026-09-10/owid_energy/owid_energy.csv
+- Version: 2026-09-10
+- Saved as: `data/raw/owid_energy.csv`
+- sha256: `238177564d56b21fd40caaf9572ad8f8382421899462c68952294fcce4f2eea9`
+- Size: 14524837 bytes
+- Filtered rows: 7731 (220 countries, 1990–2025)
+- Filtered file: `data/processed/energy.csv` (not committed)
+
+Columns kept:
+
+- `country`
+- `year`
+- `coal_production_per_capita_kwh` (kilowatt-hours per person)
+- `gas_production_per_capita_kwh` (kilowatt-hours per person)
+- `oil_production_per_capita_kwh` (kilowatt-hours per person)
+- `hydro_electricity_per_capita_kwh` (kilowatt-hours per person)
+- `nuclear_electricity_per_capita_kwh` (kilowatt-hours per person)
+- `other_renewables_excluding_bioenergy_electricity_per_capita_kwh` (kilowatt-hours per person)
+- `electricity_carbon_intensity_gco2eq_per_kwh` (grams of CO₂-equivalent per kilowatt-hour)
+- `electricity_net_imports_twh` (terawatt-hours)
+
+CO₂ and energy leave out the headline totals (CO₂ per person, population, GDP, total energy per person) so a model is less able to answer from memory. The AI table keeps parameters, training compute, and citations; those are the numeric fields with enough filled cells to score later.
