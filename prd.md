@@ -102,6 +102,18 @@ About 8 columns keeps one row short. The header is repeated once per chunk, not 
 
 ## 7. Metrics
 
+**Negative prompt.** Every RAG run, including storage C, uses the system instruction in `src/rag/10_generate.py`. The model is told:
+
+- Use only the rows inside the context. Do not use outside knowledge.
+- Do not supply a number, a name, or a year that is not written in those rows.
+- The row id is an identifier, not a value. Read the numbers from the row text under it.
+- Compare two values only when both numbers are written in the context.
+- Do not average, sum, or judge a trend unless every row the question needs is present.
+- If the context has no numbers, or any needed row is missing, answer exactly: `I don't know`.
+- Reply with the answer only. No explanation, and no row ids.
+
+The no-retrieval baseline does not use this prompt. That run has no rows, so it measures what the model already remembers. The code tool does not use it either. The model does the arithmetic itself on compare, trend, and aggregate questions. It does not call pandas. That stays the code tool's job.
+
 - **Accuracy:** an answer is right if it is within 1% of the true number. Yes/no questions use exact match.
 - **Recall@k:** did search find the right rows?
 - **Made-up numbers:** the model gives a number when the right rows were not found, or in setup C.
@@ -127,7 +139,9 @@ rag-statqa/
 │   └── evaluate.py      # metrics
 ├── eval/questions.jsonl
 ├── results/             # CSVs + charts per run
-├── paper/               # reading notes (input to the report)
+├── paper/
+│   ├── notes.md         # reading notes → report section 2
+│   └── record_notes_for_report.md  # notes taken during the build → report context
 ├── report.md            # research report (the written result)
 └── run.py               # python run.py --config configs/xxx.yaml
 ```
@@ -138,21 +152,23 @@ rag-statqa/
 
 ## 9. Plan (14 days)
 
+**Notes while you work.** After each step from day 3 on, add what you decided, what changed from this plan, and what surprised you to `paper/record_notes_for_report.md`. Days 11–13 use that file as context and reference for `report.md`. Literature stays in `paper/notes.md`. A score still comes from `results/`, not from the notes.
+
 | Day | Task | Done when |
 |---|---|---|
 | 1–2 | Read 5–8 papers (RAG, table QA, RAG survey). Write the question and hypothesis. | 1-page notes in `paper/notes.md` |
-| 3 | Download data, cut columns and years, set up the repo | data loads in one script |
-| 4–5 | Build the questions + answers from the CSV | 300+ questions, all 5 types |
-| 6–7 | Build ingest (A/B/C), search, and LLM call | one question runs end to end |
-| 8 | Add the baselines: no retrieval + code tool | all setups run |
-| 9 | Run all experiments, fix seeds, save configs | full results table |
-| 10 | Read 30–50 wrong answers by hand and group them by cause | error types with examples |
-| 11–13 | Write the research report in `report.md` and make 2–3 charts | full draft, every number taken from `results/` |
+| 3 | Download data, cut columns and years, set up the repo | data loads in one script; a note in `paper/record_notes_for_report.md` |
+| 4–5 | Build the questions + answers from the CSV | 300+ questions, all 5 types; a note in `paper/record_notes_for_report.md` |
+| 6–7 | Build ingest (A/B/C), search, and LLM call | one question runs end to end; a note in `paper/record_notes_for_report.md` |
+| 8 | Add the baselines: no retrieval + code tool | all setups run; a note in `paper/record_notes_for_report.md` |
+| 9 | Run all experiments, fix seeds, save configs | full results table; a note in `paper/record_notes_for_report.md` |
+| 10 | Read 30–50 wrong answers by hand and group them by cause | error types with examples in `paper/record_notes_for_report.md` |
+| 11–13 | Write the research report in `report.md` and make 2–3 charts | full draft; every number from `results/`; decisions and limits checked against `paper/record_notes_for_report.md` |
 | 14 | Write the AI acknowledgement (section 10.1), clean the README, link the report, test a fresh run, publish | AI statement in `report.md` and README; one command reproduces the results |
 
 ## 10. Research report plan
 
-The written result is `report.md` (about 4–6 pages). Reading notes stay in `paper/notes.md` and feed section 2. Charts are made from `results/` and placed in the report.
+The written result is `report.md` (about 4–6 pages). Reading notes stay in `paper/notes.md` and feed section 2. Notes taken during the build stay in `paper/record_notes_for_report.md` and are context for the other sections: decisions, surprises, error examples, and limits. Charts are made from `results/` and placed in the report.
 
 **When:** days 11–13, after the full results table (day 9) and the hand read of wrong answers (day 10). Day 14 links `report.md` from the README.
 
@@ -165,13 +181,13 @@ The written result is `report.md` (about 4–6 pages). Reading notes stay in `pa
 
 | Section | Write this | Take it from |
 |---|---|---|
-| 1. Intro | The problem, the research question, the hypothesis, and 3 main findings | Section 2 of this file, plus the results table |
+| 1. Intro | The problem, the research question, the hypothesis, and 3 main findings | Section 2 of this file, the results table, and `paper/record_notes_for_report.md` |
 | 2. Related work | RAG, table QA, and text-to-SQL / code tools (~10 papers) | `paper/notes.md` |
-| 3. Setup | Datasets, chunking, how questions were built, storage A/B/C, search methods, baselines, models, metrics | Sections 3–7 of this file |
+| 3. Setup | Datasets, chunking, how questions were built, storage A/B/C, search methods, baselines, models, metrics | Sections 3–7 of this file, plus decisions in `paper/record_notes_for_report.md` |
 | 4. Results | One main table of all setups × question types, plus 2–3 charts | `results/` |
-| 5. Error analysis | 30–50 wrong answers grouped by cause, each group with an example | Day-10 notes and run logs |
-| 6. Limits | Small benchmark, few datasets, many template questions | What was actually run |
-| 7. Conclusion | What the comparison showed, and what it does not show | Sections 4 and 5 |
+| 5. Error analysis | 30–50 wrong answers grouped by cause, each group with an example | Day-10 notes in `paper/record_notes_for_report.md`, and the run logs |
+| 6. Limits | Small benchmark, few datasets, many template questions | What was actually run, from `paper/record_notes_for_report.md` |
+| 7. Conclusion | What the comparison showed, and what it does not show | Sections 4 and 5, plus `paper/record_notes_for_report.md` |
 | AI acknowledgement | What AI did for the writing, the figures, and the code, and how it was checked | Section 10.1 |
 
 ### 10.1 AI acknowledgement
@@ -215,6 +231,7 @@ Written on day 14, as the last part of `report.md`, and repeated in the README. 
 - [ ] Questions + answers are public in the repo
 - [ ] The results table covers all setups and question types
 - [ ] The error analysis has real examples
+- [ ] `paper/record_notes_for_report.md` has a note for each finished step from day 3 on
 - [ ] The research report (`report.md`) is finished and linked in the README
 - [ ] The AI acknowledgement (section 10.1) is in the report and the README
 - [ ] Every chart comes from code and `results/`; no AI-generated figures
