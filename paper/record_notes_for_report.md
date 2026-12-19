@@ -6,7 +6,17 @@ Literature stays in `paper/notes.md` (report section 2). Scores stay in `results
 
 ## Day 3 — Data
 
-What was downloaded, which columns and years were kept, and why.
+What was downloaded, which columns and years were kept, and why. Download date, versions, and the column list are in `data/README.md`.
+
+**OWID CO₂ is the main table** because each row is one country in one year. A lookup names that pair, which matches one chunk. An average across years needs many rows, and top-k search can miss some of them. That split is the hypothesis: retrieval can work for a single cell, and it can fail when the answer needs a span of years.
+
+**Questions use the less famous columns**, such as methane per person and cement CO₂. Headline CO₂, CO₂ per person, population, and GDP are dropped before chunking, so they are not in the index. A model is less likely to recall a country-year cell from those columns. That makes the lookup test cleaner. It does not remove memory. The no-retrieval run asks the same questions with no chunks, and that score is the check. Retrieval logs show whether search returned the right row. They do not show whether the model used that row or already knew the number.
+
+**Notable AI models is the second shape.** Each row is one model: publication year, organization, domain, country, parameters, training compute, and citations. A question names the model and asks for one of those numbers, or compares two models. The shape is not country by year, so it checks whether the result depends on that shape. Years before 1990 are dropped. The file is the Epoch AI notable-models CSV behind the OWID chart.
+
+**OWID energy is the optional extra check.** Same country-by-year shape, different topic. Headline totals such as total energy per person, population, and GDP are left out. Years from 1990 on.
+
+**Same chunk rule, separate indexes.** Every CSV is chunked the same way: one row, one chunk. Each dataset gets its own FAISS index, and each storage mode is indexed on its own. A CO₂ question searches only CO₂ chunks. The files live in the same project. They do not share one searchable index. If CO₂ chunks and AI-model chunks were in one index, the nearest vectors could come from either table, and recall@k would no longer mean the right row.
 
 ## Days 4–5 — Questions
 
@@ -15,6 +25,8 @@ How the 300+ questions were built, which 20% were rewritten, and anything the te
 ## Days 6–7 — Ingest, search, generate
 
 How storage A/B/C, chunking, and search actually work, and any change from sections 4–5 of `prd.md`.
+
+Each dataset is searched in its own index. See Day 3.
 
 ## Day 8 — Baselines
 
