@@ -28,16 +28,16 @@ OWID CO₂ and greenhouse gas emissions, country × year.
 
 Columns kept:
 
-- `country`
-- `year`
-- `methane_per_capita` (tonnes of CO₂-equivalent per person)
-- `nitrous_oxide_per_capita` (tonnes of CO₂-equivalent per person)
-- `cement_co2` (million tonnes)
-- `cement_co2_per_capita` (tonnes per person)
-- `flaring_co2_per_capita` (tonnes per person)
-- `land_use_change_co2_per_capita` (tonnes per person)
-- `share_global_cement_co2` (percent of global cement CO₂)
-- `temperature_change_from_n2o` (degrees Celsius of warming)
+- `country`: country name
+- `year`: year of the row
+- `methane_per_capita`: methane per person, including land use (tonnes of CO₂-equivalent per person)
+- `nitrous_oxide_per_capita`: nitrous oxide per person, including land use (tonnes of CO₂-equivalent per person)
+- `cement_co2`: yearly CO₂ from cement (million tonnes)
+- `cement_co2_per_capita`: yearly cement CO₂ per person (tonnes per person)
+- `flaring_co2_per_capita`: yearly CO₂ from gas flaring, per person (tonnes per person)
+- `land_use_change_co2_per_capita`: yearly CO₂ from land-use change, per person (tonnes per person)
+- `share_global_cement_co2`: share of world cement CO₂ that year (percent of global cement CO₂)
+- `temperature_change_from_n2o`: warming from this country's nitrous oxide (degrees Celsius of warming)
 
 ## OWID notable AI models
 
@@ -54,14 +54,14 @@ One row per notable model. OWID's chart uses this Epoch AI file.
 
 Columns kept:
 
-- `model`
-- `publication_year`
-- `organization`
-- `domain`
-- `country`
-- `parameters` (parameter count)
-- `training_compute_flop` (floating-point operations)
-- `citations` (citation count)
+- `model`: model name
+- `publication_year`: year the model was published
+- `organization`: organization that built the model
+- `domain`: field, such as language or vision
+- `country`: country of the organization
+- `parameters`: number of parameters (parameter count)
+- `training_compute_flop`: compute used to train the model (floating-point operations)
+- `citations`: citations recorded for the model (citation count)
 
 ## OWID energy (optional)
 
@@ -78,16 +78,16 @@ OWID energy, country × year. Optional extra check.
 
 Columns kept:
 
-- `country`
-- `year`
-- `coal_production_per_capita_kwh` (kilowatt-hours per person)
-- `gas_production_per_capita_kwh` (kilowatt-hours per person)
-- `oil_production_per_capita_kwh` (kilowatt-hours per person)
-- `hydro_electricity_per_capita_kwh` (kilowatt-hours per person)
-- `nuclear_electricity_per_capita_kwh` (kilowatt-hours per person)
-- `other_renewables_excluding_bioenergy_electricity_per_capita_kwh` (kilowatt-hours per person)
-- `electricity_carbon_intensity_gco2eq_per_kwh` (grams of CO₂-equivalent per kilowatt-hour)
-- `electricity_net_imports_twh` (terawatt-hours)
+- `country`: country name
+- `year`: year of the row
+- `coal_production_per_capita_kwh`: coal produced per person (kilowatt-hours per person)
+- `gas_production_per_capita_kwh`: gas produced per person (kilowatt-hours per person)
+- `oil_production_per_capita_kwh`: oil produced per person (kilowatt-hours per person)
+- `hydro_electricity_per_capita_kwh`: hydropower electricity per person (kilowatt-hours per person)
+- `nuclear_electricity_per_capita_kwh`: nuclear electricity per person (kilowatt-hours per person)
+- `other_renewables_excluding_bioenergy_electricity_per_capita_kwh`: electricity from other renewables, excluding bioenergy, per person (kilowatt-hours per person)
+- `electricity_carbon_intensity_gco2eq_per_kwh`: greenhouse gases per unit of generated electricity (grams of CO₂-equivalent per kilowatt-hour)
+- `electricity_net_imports_twh`: electricity imports minus exports (terawatt-hours)
 
 CO₂ and energy leave out the headline totals (CO₂ per person, population, GDP, total energy per person) so a model is less able to answer from memory. The AI table keeps parameters, training compute, and citations; those are the numeric fields with enough filled cells to score later.
 

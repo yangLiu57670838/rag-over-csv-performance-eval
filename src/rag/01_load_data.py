@@ -53,6 +53,19 @@ CO2_UNITS = {
     "share_global_cement_co2": "percent of global cement CO₂",
     "temperature_change_from_n2o": "degrees Celsius of warming",
 }
+# Short labels for data/README.md. Units stay in CO2_UNITS.
+CO2_NOTES = {
+    "country": "country name",
+    "year": "year of the row",
+    "methane_per_capita": "methane per person, including land use",
+    "nitrous_oxide_per_capita": "nitrous oxide per person, including land use",
+    "cement_co2": "yearly CO₂ from cement",
+    "cement_co2_per_capita": "yearly cement CO₂ per person",
+    "flaring_co2_per_capita": "yearly CO₂ from gas flaring, per person",
+    "land_use_change_co2_per_capita": "yearly CO₂ from land-use change, per person",
+    "share_global_cement_co2": "share of world cement CO₂ that year",
+    "temperature_change_from_n2o": "warming from this country's nitrous oxide",
+}
 
 # Same shape as CO₂. Totals such as total_energy_per_capita_kwh are left out.
 ENERGY_COLUMNS = [
@@ -77,6 +90,22 @@ ENERGY_UNITS = {
     "electricity_carbon_intensity_gco2eq_per_kwh": "grams of CO₂-equivalent per kilowatt-hour",
     "electricity_net_imports_twh": "terawatt-hours",
 }
+ENERGY_NOTES = {
+    "country": "country name",
+    "year": "year of the row",
+    "coal_production_per_capita_kwh": "coal produced per person",
+    "gas_production_per_capita_kwh": "gas produced per person",
+    "oil_production_per_capita_kwh": "oil produced per person",
+    "hydro_electricity_per_capita_kwh": "hydropower electricity per person",
+    "nuclear_electricity_per_capita_kwh": "nuclear electricity per person",
+    "other_renewables_excluding_bioenergy_electricity_per_capita_kwh": (
+        "electricity from other renewables, excluding bioenergy, per person"
+    ),
+    "electricity_carbon_intensity_gco2eq_per_kwh": (
+        "greenhouse gases per unit of generated electricity"
+    ),
+    "electricity_net_imports_twh": "electricity imports minus exports",
+}
 
 # One row per model. Eight columns: the model, the year, three labels,
 # and three numeric metrics. Notes, abstracts, and sparse hardware fields
@@ -98,6 +127,18 @@ AI_UNITS = {
     "parameters": "parameter count",
     "training_compute_flop": "floating-point operations",
     "citations": "citation count",
+}
+# Raw names differ. publication_year is taken from Publication date.
+# country is Country (of organization).
+AI_NOTES = {
+    "model": "model name",
+    "publication_year": "year the model was published",
+    "organization": "organization that built the model",
+    "domain": "field, such as language or vision",
+    "country": "country of the organization",
+    "parameters": "number of parameters",
+    "training_compute_flop": "compute used to train the model",
+    "citations": "citations recorded for the model",
 }
 
 DATASETS = ("co2", "ai_models", "energy")
@@ -180,13 +221,14 @@ def _read_manifest():
     return json.loads(MANIFEST_PATH.read_text())
 
 
-def _column_lines(columns, units):
+def _column_lines(columns, units, notes):
     lines = []
     for column in columns:
+        note = notes[column]
         if column in units:
-            lines.append(f"- `{column}` ({units[column]})")
+            lines.append(f"- `{column}`: {note} ({units[column]})")
         else:
-            lines.append(f"- `{column}`")
+            lines.append(f"- `{column}`: {note}")
     return lines
 
 
@@ -220,9 +262,9 @@ def write_readme(summaries):
         "energy": "OWID energy (optional)",
     }
     column_sets = {
-        "co2": (CO2_COLUMNS, CO2_UNITS),
-        "ai_models": (AI_COLUMNS, AI_UNITS),
-        "energy": (ENERGY_COLUMNS, ENERGY_UNITS),
+        "co2": (CO2_COLUMNS, CO2_UNITS, CO2_NOTES),
+        "ai_models": (AI_COLUMNS, AI_UNITS, AI_NOTES),
+        "energy": (ENERGY_COLUMNS, ENERGY_UNITS, ENERGY_NOTES),
     }
 
     for name in order:
@@ -252,8 +294,8 @@ def write_readme(summaries):
         lines.append("")
         lines.append("Columns kept:")
         lines.append("")
-        columns, units = column_sets[name]
-        lines.extend(_column_lines(columns, units))
+        columns, units, notes = column_sets[name]
+        lines.extend(_column_lines(columns, units, notes))
         lines.append("")
 
     lines.append(
@@ -264,6 +306,25 @@ def write_readme(summaries):
         "filled cells to score later."
     )
     lines.append("")
+    lines.extend(
+        [
+            "## Answer labels",
+            "",
+            "Accuracy only says the number is right. The labels say where it came from: a retrieved cell (`quoted`), arithmetic over a complete retrieved set (`computed`), or neither (`ungrounded`). `refusal` means the model answered `I don't know`.",
+            "",
+            "That split is the research question. Sentence rows should raise `quoted` on lookups. Questions that need many rows should rarely be `computed`, because top-k search does not return the whole span, and the code tool should win there. A correct number with `ungrounded` is memory or a guess, which the no-retrieval run measures.",
+            "",
+            "Each RAG answer gets one label. The evaluator computes it from the search log and the gold rows in `eval/questions.jsonl`. The model is not asked which rows it used. Search records `question_id`, `rank`, `row_id`, and `score` for every retrieved chunk. The first matching rule below wins.",
+            "",
+            "- **quoted.** Lookup. The gold row is in the search log, and the answer matches that row's asked cell within 1%.",
+            "- **computed.** Compare, trend, or aggregate, and every gold row is in the search log. The model did the arithmetic from those rows.",
+            "- **ungrounded.** The model gave an answer, and the two rules above do not hold. This includes storage C and a partial retrieval.",
+            "- **refusal.** The answer is exactly `I don't know`.",
+            "",
+            "`support_row_ids` records which logged rows justify the label: the matched gold row for `quoted`, all gold rows for `computed`, and none for `ungrounded` and `refusal`. The no-retrieval run and the code tool do not use these labels.",
+            "",
+        ]
+    )
     README_PATH.write_text("\n".join(lines))
 
 

@@ -18,15 +18,75 @@ What was downloaded, which columns and years were kept, and why. Download date, 
 
 **Same chunk rule, separate indexes.** Every CSV is chunked the same way: one row, one chunk. Each dataset gets its own FAISS index, and each storage mode is indexed on its own. A CO₂ question searches only CO₂ chunks. The files live in the same project. They do not share one searchable index. If CO₂ chunks and AI-model chunks were in one index, the nearest vectors could come from either table, and recall@k would no longer mean the right row.
 
+**Columns kept.** Other columns in the raw CSVs are dropped before chunking. Short meanings:
+
+OWID CO₂:
+- `country`: country name
+- `year`: year of the row
+- `methane_per_capita`: methane per person, including land use
+- `nitrous_oxide_per_capita`: nitrous oxide per person, including land use
+- `cement_co2`: yearly CO₂ from cement
+- `cement_co2_per_capita`: yearly cement CO₂ per person
+- `flaring_co2_per_capita`: yearly CO₂ from gas flaring, per person
+- `land_use_change_co2_per_capita`: yearly CO₂ from land-use change, per person
+- `share_global_cement_co2`: share of world cement CO₂ that year
+- `temperature_change_from_n2o`: warming from this country's nitrous oxide
+
+Notable AI models:
+- `model`: model name
+- `publication_year`: year the model was published
+- `organization`: organization that built the model
+- `domain`: field, such as language or vision
+- `country`: country of the organization
+- `parameters`: number of parameters
+- `training_compute_flop`: compute used to train the model
+- `citations`: citations recorded for the model
+
+OWID energy:
+- `country`: country name
+- `year`: year of the row
+- `coal_production_per_capita_kwh`: coal produced per person
+- `gas_production_per_capita_kwh`: gas produced per person
+- `oil_production_per_capita_kwh`: oil produced per person
+- `hydro_electricity_per_capita_kwh`: hydropower electricity per person
+- `nuclear_electricity_per_capita_kwh`: nuclear electricity per person
+- `other_renewables_excluding_bioenergy_electricity_per_capita_kwh`: electricity from other renewables, excluding bioenergy, per person
+- `electricity_carbon_intensity_gco2eq_per_kwh`: greenhouse gases per unit of generated electricity
+- `electricity_net_imports_twh`: electricity imports minus exports
+
 ## Days 4–5 — Questions
 
-How the 300+ questions were built, which 20% were rewritten, and anything the templates miss.
+`src/make_questions.py` writes `eval/questions.jsonl`. Seed 0. Gold answers are computed from `data/processed/`. Rebuild with `python src/make_questions.py`.
+
+370 questions: 150 lookup, 66 compare, 46 trend, 62 aggregate, 46 unanswerable. CO₂ has 180, energy 100, AI models 90. Every line has `id`, `type`, `question`, `answer`, `dataset`, `rows_needed`, and `rewritten`.
+
+Row ids match the later chunks. Country-year rows are `country|year`. An AI row is the model name. Lookup needs 1 row, compare 2, trend 2 (the first and last year), aggregate every row in the span, unanswerable none.
+
+Questions use the less famous column phrases, such as methane per person and cement CO₂. They do not ask headline CO₂. A lookup or unanswerable answer is a number, or `I don't know`. Compare answers with the country or model name. Trend answers `up` or `down`. Aggregate answers with the mean.
+
+Country-year aggregates use a complete span of 8 to 12 years, so the gold mean needs every year in that span. AI models have one row per model, so they have no trend questions. An AI aggregate is the mean of one metric over the models from one organization in one publication year, and only groups with at least 3 filled values are used. Unanswerable country-year questions ask for 1850. Unanswerable AI questions name a model that is not in the table.
+
+74 questions (20%) use an alternate phrasing, every fifth item. The answer form stays the same, so scoring does not change. The templates still name the country and year, or the model, in plain words. They do not cover a question that needs a column the filter dropped.
+
+### Benchmark generate rules
+
+**Lookup.** One row, one number. The answer is that cell. Example: `What was Hungary's flaring CO2 per person in 2003?` Answer: `0.014465767`. Row needed: `Hungary|2003`.
+
+**Compare.** Two rows in the same year, or two models. The answer is the name of the larger one. Example: `Which country had the higher land-use change CO2 per person in 2005, Sri Lanka or Thailand?` Answer: `Thailand`.
+
+**Trend.** One country, one column, two years at least 5 years apart. The answer is only `up` or `down`. The years in between are not used. AI models have no trend questions. Example: `Did Norway's methane per person go up or down from 2011 to 2017?` Answer: `down`.
+
+**Aggregate.** Many rows, one mean. A country-year question uses a complete span of 8 to 12 years. Example: `What was the average cement CO2 per person of Myanmar from 2018 to 2025?` Answer: `0.04962238975`.
+
+**Unanswerable.** The table does not hold the value. The answer is `I don't know`, and no rows are needed. Example: `What was Guinea-Bissau's flaring CO2 per person in 1850?`
 
 ## Days 6–7 — Ingest, search, generate
 
 How storage A/B/C, chunking, and search actually work, and any change from sections 4–5 of `prd.md`.
 
 Each dataset is searched in its own index. See Day 3.
+
+Dense search uses `faiss-cpu` because each rebuilt index holds only a few thousand row vectors, so local nearest-neighbour search is enough, and a vector database such as Chroma or Pinecone would add a service this comparison does not need.
 
 ## Day 8 — Baselines
 
