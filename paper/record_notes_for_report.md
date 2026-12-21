@@ -84,6 +84,39 @@ Country-year aggregates use a complete span of 8 to 12 years, so the gold mean n
 
 How storage A/B/C, chunking, and search actually work, and any change from sections 4–5 of `prd.md`.
 
+`src/rag/02_make_chunks.py` writes `data/processed/chunks/<dataset>_<storage>.jsonl`. One table row is one chunk for A and B. Storage C is one description per dataset, row id `metadata`, with column names and no cell values. A and B share the same title: `country, year`, or the model name. A then repeats the header once and the cells. B writes one sentence with every filled value. Missing cells are left out of the sentence and left blank in the raw row. Row ids match `eval/questions.jsonl`: `country|year`, or the model name.
+
+**How A, B, and C differ.** Same table, same questions. Only the stored text changes.
+
+- **A.** One row, raw cells. Title, header, then the numbers.
+- **B.** The same row, same title, written as one sentence.
+- **C.** Not a row. One short description of the dataset, with column names and no numbers. Every question gets this same chunk.
+
+**A example** (`Afghanistan|1990`):
+
+```
+Afghanistan, 1990
+country, year, methane_per_capita, nitrous_oxide_per_capita, cement_co2, cement_co2_per_capita, flaring_co2_per_capita, land_use_change_co2_per_capita, share_global_cement_co2, temperature_change_from_n2o
+Afghanistan, 1990, 0.5589991, 0.22211814, 0.045766, 0.0037993754, 0.0021292309, 0.16148189, 0.0093093915, 8.255552e-05
+```
+
+**B example** (same row):
+
+```
+Afghanistan, 1990
+In 1990, Afghanistan's methane per person was 0.5589991 tonnes of CO2-equivalent per person, its nitrous oxide per person was 0.22211814 tonnes of CO2-equivalent per person, its cement CO2 was 0.045766 million tonnes, its cement CO2 per person was 0.0037993754 tonnes per person, its flaring CO2 per person was 0.0021292309 tonnes per person, its land-use change CO2 per person was 0.16148189 tonnes per person, its share of world cement CO2 was 0.0093093915 percent, and its warming from nitrous oxide was 8.255552e-05 degrees Celsius.
+```
+
+**C example** (the only CO₂ chunk):
+
+```
+This dataset covers emissions by country and year.
+Columns: country, year, methane_per_capita, nitrous_oxide_per_capita, cement_co2, cement_co2_per_capita, flaring_co2_per_capita, land_use_change_co2_per_capita, share_global_cement_co2, temperature_change_from_n2o.
+This description stores no cell values.
+```
+
+**Why the chunks differ.** The research question asks whether RAG can answer number questions, and whether the way we store the data changes the result. A versus B asks if a sentence is easier to search and quote than a raw row. The hypothesis says sentences help simple lookups. C asks if the model can answer when the numbers were never stored. Search still returns the C description, but that text has no cell values. If the model still gives a number, it guessed or used memory. If A or B beats C, the stored values helped.
+
 Each dataset is searched in its own index. See Day 3.
 
 Dense search uses `faiss-cpu` because each rebuilt index holds only a few thousand row vectors, so local nearest-neighbour search is enough, and a vector database such as Chroma or Pinecone would add a service this comparison does not need.

@@ -1,5 +1,15 @@
 # RAG over statistical data
 
+## Three ways to store a chunk
+
+The same table is stored three ways. Only the text changes.
+
+- **A. Raw row.** One row is one chunk. The first line is the country and year, or the model name. Then the column names, then the cells.
+- **B. Sentence.** The same row, with the same first line. The values are written as one sentence.
+- **C. Description only.** One chunk for the whole dataset. It names the columns and stores no numbers.
+
+A and B test whether a sentence is easier to search than a raw row. C tests whether the model can answer when the numbers were never stored.
+
 ## Benchmark generate rules
 
 Questions are built by `src/make_questions.py` from the filtered CSVs. The gold answer is computed with pandas. Each type below is one kind of question in `eval/questions.jsonl`.
