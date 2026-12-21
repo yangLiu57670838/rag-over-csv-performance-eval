@@ -10,6 +10,17 @@ The same table is stored three ways. Only the text changes.
 
 A and B test whether a sentence is easier to search than a raw row. C tests whether the model can answer when the numbers were never stored.
 
+## Four ways to search
+
+The same chunks are searched four ways. Only the retriever changes.
+
+- **BM25.** Keyword match on the chunk text.
+- **Dense.** Embed the question and the chunks, then nearest-neighbour search.
+- **Hybrid.** Run both and merge the hit lists.
+- **Hybrid + reranker.** Hybrid, then a BGE reranker reorders the hits.
+
+The four methods test whether search finds the rows a question needs, and whether a stronger retriever can still recover questions that need many rows.
+
 ## Benchmark generate rules
 
 Questions are built by `src/make_questions.py` from the filtered CSVs. The gold answer is computed with pandas. Each type below is one kind of question in `eval/questions.jsonl`.

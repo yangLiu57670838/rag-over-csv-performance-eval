@@ -117,7 +117,22 @@ This description stores no cell values.
 
 **Why the chunks differ.** The research question asks whether RAG can answer number questions, and whether the way we store the data changes the result. A versus B asks if a sentence is easier to search and quote than a raw row. The hypothesis says sentences help simple lookups. C asks if the model can answer when the numbers were never stored. Search still returns the C description, but that text has no cell values. If the model still gives a number, it guessed or used memory. If A or B beats C, the stored values helped.
 
+**Four ways to search.** The same chunks are searched four ways. Only the retriever changes.
+
+- **BM25.** Keyword match on the chunk text.
+- **Dense.** Embed the question and the chunks, then nearest-neighbour search.
+- **Hybrid.** Run both and merge the hit lists.
+- **Hybrid + reranker.** Hybrid, then a BGE reranker reorders the hits.
+
+The four methods test whether search finds the rows a question needs, and whether a stronger retriever can still recover questions that need many rows.
+
 Each dataset is searched in its own index. See Day 3.
+
+**BM25 is the first search path.** `src/rag/03_build_bm25_index.py` reads `data/processed/chunks/<dataset>_<storage>.jsonl`, tokenizes each chunk to lowercase alphanumeric words, and writes `indexes/<dataset>_<storage>/bm25.pkl`. `src/rag/06_search_bm25.py` tokenizes the original question the same way and returns the top-k row ids. The question is not rewritten. `run.py --config configs/a_bm25.yaml` builds the index if it is missing, then searches. `--search-only` skips the LLM call.
+
+On the lookup `What was Hungary's flaring CO2 per person in 2003?`, BM25 ranked `Hungary|2003` first for both storage A and storage B, with `top_k` 5. Storage C has one chunk, so every question retrieves `metadata`.
+
+`src/rag/10_generate.py` keeps the negative prompt and now calls either the API model (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL`) or Ollama (`model: ollama`). Dense search, hybrid search, and the reranker are still unbuilt. One question has not yet finished generate, because this machine had no API key and no Ollama process.
 
 Dense search uses `faiss-cpu` because each rebuilt index holds only a few thousand row vectors, so local nearest-neighbour search is enough, and a vector database such as Chroma or Pinecone would add a service this comparison does not need.
 

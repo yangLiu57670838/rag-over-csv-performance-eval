@@ -2,8 +2,8 @@
 # The pipeline is written by hand so each RAG step stays visible.
 #
 pandas
-# rank_bm25
-# sentence-transformers
-# faiss-cpu
-# pyyaml
-# ollama
+rank_bm25
+sentence-transformers
+faiss-cpu
+pyyaml
+ollama
