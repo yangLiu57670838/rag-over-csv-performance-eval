@@ -6,5 +6,6 @@
 dataset: co2
 storage: none
 search: none
+baseline: code_tool
 rerank: false
 model: api  # or ollama

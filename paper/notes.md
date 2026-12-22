@@ -4,11 +4,11 @@ Feeds section 2 of `report.md`. Eight papers: RAG, a RAG survey, table question 
 
 ## Question and hypothesis
 
-**Question.** Can RAG answer numeric questions about statistical datasets correctly, and how does the way we store the data change the result?
+**Question.** Can RAG answer numeric questions about statistical datasets correctly, and how does the way we store each row change the result?
 
-**Hypothesis.** Turning rows into sentences helps simple lookups. Every RAG setup fails on questions that need many rows, such as an average. A code tool, which writes pandas and runs it on the CSV, wins there.
+**Hypothesis.** Turning rows into sentences helps simple lookups. Every RAG setup fails on questions that need many rows, such as an average. The no-retrieval run shows what the model already remembers. Storage C shows whether the model invents a number when the cells were never stored.
 
-A no-retrieval run stays in the comparison. It measures what the model already remembers. Storage C (metadata only, no numbers) is the check for made-up figures.
+This study measures retrieve-then-read RAG. A code tool or an agent that can query the full table is outside the comparison.
 
 ## What the papers show
 
@@ -20,7 +20,7 @@ A no-retrieval run stays in the comparison. It measures what the model already r
 
 **Retrieving pieces of a numeric table is its own problem.** Chen et al. (2024) build TableRAG because program-aided models still read the whole table, which breaks on context length and on position in a long prompt. They report that embedding a long numeric row or column in one vector blurs the values. Their "read schema" baseline keeps column names and drops the cells, so the numbers are gone. That baseline is the same idea as storage C. Their retriever returns schema and cells, then a program still computes the answer. They do not test whether retrieved row text alone is enough for a single-cell lookup versus a multi-year average.
 
-**Code fixes the arithmetic.** Gao et al. (2023, PAL) and Chen et al. (2023, Program of Thoughts) have the model write a program and a Python interpreter run it. Both find that the model can lay out the steps and still miscalculate; moving the arithmetic out of the model raises accuracy (PAL reports about 15 points over chain-of-thought on GSM8K; Program of Thoughts reports about 12 points on average across its math and financial sets). Cheng et al. (2023, Binder) take this onto tables: the model writes SQL or Python, including calls back to the model where the language is not enough, and the program executes. With a few examples and no fine-tuning, Binder is state of the art on WikiTableQuestions and TabFact, where earlier systems were trained on tens of thousands of examples. Our pandas code tool is this baseline, on a statistical CSV.
+**Code fixes the arithmetic.** Gao et al. (2023, PAL) and Chen et al. (2023, Program of Thoughts) have the model write a program and a Python interpreter run it. Both find that the model can lay out the steps and still miscalculate; moving the arithmetic out of the model raises accuracy (PAL reports about 15 points over chain-of-thought on GSM8K; Program of Thoughts reports about 12 points on average across its math and financial sets). Cheng et al. (2023, Binder) take this onto tables: the model writes SQL or Python, including calls back to the model where the language is not enough, and the program executes. With a few examples and no fine-tuning, Binder is state of the art on WikiTableQuestions and TabFact, where earlier systems were trained on tens of thousands of examples. Those papers explain why table averages often need an executed query. This study does not run that tool. It measures whether retrieved row text is enough.
 
 ## Conclusion for this project
 
@@ -28,7 +28,7 @@ The hypothesis matches the split in these papers. Sentence rows (storage B) are 
 
 Averages, trends, and other many-row questions are where retrieval is a weak fit. WikiTableQuestions already needed executed queries for those operations. A top-k list of row chunks does not contain every year in a range, and TableRAG's embedding result says a numeric row packed into one vector is a bad carrier of the figures. Storage C should produce made-up numbers whenever the model answers with a figure, because the cells were never stored. That is the same information loss as their read-schema baseline.
 
-The code tool should win on many-row questions if the model can write the pandas. PAL, Program of Thoughts, and Binder all point that way: the model chooses the operation, and the runtime does the sum. Those papers do not run the comparison this repo runs. They do not cross three storage formats with BM25, dense search, hybrid search, and a reranker, on one statistical table, with gold answers computed from the CSV, a 1% tolerance, a made-up-number count, and a refusal check. That grid is the gap.
+PAL, Program of Thoughts, and Binder show a different path: the model chooses the operation, and a runtime does the sum. This study does not run that path. It asks whether retrieve-then-read RAG, with three storage formats and four search methods, can answer the same kinds of questions from row text alone. Those papers do not run that grid, with gold answers from the CSV, a 1% tolerance, a made-up-number count, and a refusal check. That grid is the gap.
 
 ## References
 

@@ -154,7 +154,11 @@ On the lookup `What was Hungary's flaring CO2 per person in 2003?`, the reranker
 
 ## Day 8 — Baselines
 
-How no-retrieval and the code tool were set up, and what each one is measuring.
+How the no-retrieval baseline was set up, and what it is measuring.
+
+**No retrieval.** `src/rag/11_baseline_no_retrieval.py` asks the model the original question with no chunks. It does not use the RAG negative prompt, because that prompt talks about rows in context. This run measures what the model already remembers. On `What was Hungary's flaring CO2 per person in 2003?`, the model answered `I don't know`. The gold value is `0.014465767`. The log is `results/baseline_no_retrieval_answers.jsonl`.
+
+`run.py` picks this baseline from `baseline: no_retrieval` and `search: none`.
 
 ## Day 9 — Experiments
 
@@ -168,9 +172,11 @@ Which configs ran, which were dropped, seeds, and where the result files live.
 
 What changed from `prd.md`, and why.
 
+The code-tool baseline was dropped from the plan. The research question is whether retrieve-then-read RAG can answer numeric table questions, and whether storage A/B/C changes that. Asking the model to write pandas is a different system. An agent with table tools is also outside this comparison. Many-row questions stay in the benchmark, because they test whether top-k row chunks are enough. The report may name a code tool or an agent as future work. That is not a finding.
+
 Answer labels (`quoted`, `computed`, `ungrounded`, `refusal`) are checked from the search log. The log stores each retrieved row id. The evaluator compares those ids with `rows_needed` and with the answer. The model does not name the rows. See `data/README.md`.
 
-The labels exist so a right number can be traced. `quoted` is a cell from search. `computed` is math over every gold row search returned. `ungrounded` is memory or a guess. `refusal` is `I don't know`. The claim to test: sentence rows help lookups (`quoted`), many-row questions rarely reach `computed`, and the code tool wins on those.
+The labels exist so a right number can be traced. `quoted` is a cell from search. `computed` is math over every gold row search returned. `ungrounded` is memory or a guess. `refusal` is `I don't know`. The claim to test: sentence rows help lookups (`quoted`), and many-row questions rarely reach `computed`.
 
 ## Limits
 

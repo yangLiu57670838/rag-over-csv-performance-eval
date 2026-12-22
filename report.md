@@ -10,7 +10,7 @@ End with three findings a reader can check in the results table.
 
 ## 2. Related work
 
-Cover RAG, table question answering, and text-to-SQL / code tools (about 10 papers).
+Cover RAG, table question answering, and retrieval over tables (about 10 papers).
 Source: `paper/notes.md`.
 
 ## 3. Setup
@@ -19,7 +19,7 @@ Source: `paper/notes.md`.
 - **Questions:** 300+ items in `eval/questions.jsonl`. Types: lookup, compare, trend, aggregate, unanswerable.
 - **Storage:** A raw rows, B rows as sentences, C metadata only.
 - **Search:** BM25, dense, hybrid, hybrid + reranker.
-- **Baselines:** no retrieval, and the pandas code tool.
+- **Baseline:** no retrieval. Storage C is the control for made-up numbers.
 - **Models:** one API model and one small local model (Ollama).
 - **Metrics:** accuracy (within 1%; exact match for yes/no), recall@k, made-up numbers, refusal, tokens and seconds per question.
 
@@ -27,7 +27,7 @@ Source: `paper/notes.md`.
 
 Main table: each setup by question type.
 Then 2–3 charts from `results/`.
-Say where storage B helps lookups, where every RAG setup fails on many-row questions, and how the code tool compares.
+Say where storage B helps lookups, and where every RAG setup fails on many-row questions.
 
 ## 5. Error analysis
 
@@ -35,7 +35,7 @@ Group 30–50 wrong answers by cause. For each cause, give one real example (que
 
 ## 6. Limits
 
-Small benchmark, few datasets, and many questions that still follow a template.
+Small benchmark, few datasets, many questions that still follow a template, and no code-tool or agent run.
 
 ## 7. Conclusion
 

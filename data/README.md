@@ -95,7 +95,7 @@ CO₂ and energy leave out the headline totals (CO₂ per person, population, GD
 
 Accuracy only says the number is right. The labels say where it came from: a retrieved cell (`quoted`), arithmetic over a complete retrieved set (`computed`), or neither (`ungrounded`). `refusal` means the model answered `I don't know`.
 
-That split is the research question. Sentence rows should raise `quoted` on lookups. Questions that need many rows should rarely be `computed`, because top-k search does not return the whole span, and the code tool should win there. A correct number with `ungrounded` is memory or a guess, which the no-retrieval run measures.
+That split is the research question. Sentence rows should raise `quoted` on lookups. Questions that need many rows should rarely be `computed`, because top-k search does not return the whole span. A correct number with `ungrounded` is memory or a guess, which the no-retrieval run measures.
 
 Each RAG answer gets one label. The evaluator computes it from the search log and the gold rows in `eval/questions.jsonl`. The model is not asked which rows it used. Search records `question_id`, `rank`, `row_id`, and `score` for every retrieved chunk. The first matching rule below wins.
 
@@ -104,4 +104,4 @@ Each RAG answer gets one label. The evaluator computes it from the search log an
 - **ungrounded.** The model gave an answer, and the two rules above do not hold. This includes storage C and a partial retrieval.
 - **refusal.** The answer is exactly `I don't know`.
 
-`support_row_ids` records which logged rows justify the label: the matched gold row for `quoted`, all gold rows for `computed`, and none for `ungrounded` and `refusal`. The no-retrieval run and the code tool do not use these labels.
+`support_row_ids` records which logged rows justify the label: the matched gold row for `quoted`, all gold rows for `computed`, and none for `ungrounded` and `refusal`. The no-retrieval run does not use these labels.

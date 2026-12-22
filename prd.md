@@ -8,13 +8,15 @@
 
 ## 1. Goal
 
-Find out if RAG can answer number questions about data tables, and which way of storing the data works best.
+Find out if retrieve-then-read RAG can answer number questions about data tables, and which way of storing each row works best.
 
 ## 2. Research question
 
-> Can RAG answer numeric questions about statistical datasets correctly, and how does the way we store the data change the result?
+> Can RAG answer numeric questions about statistical datasets correctly, and how does the way we store each row change the result?
 
-**Hypothesis:** turning rows into sentences helps with simple lookups, but all RAG setups fail on questions that need many rows (like averages). A code tool wins there.
+**Hypothesis:** turning rows into sentences helps simple lookups. Every RAG setup, including hybrid search and a reranker, fails on questions that need many rows, such as an average. The no-retrieval run shows what the model already remembers. Storage C shows whether the model invents a number when the cells were never stored.
+
+**Scope.** This study measures retrieve-then-read RAG: search returns row text, and the model answers from that text. Gold answers are still computed with pandas from the CSV. A code tool, or an agent that can query the full table, is outside this comparison. The report may name that as future work. It is not a finding, because this repo does not run it.
 
 ## 3. Data
 
@@ -47,9 +49,10 @@ Rules:
 
 **No prompt rewrite before search.** Questions are already standalone, and they name the country and year (or the model). We do not run an LLM to rewrite, expand, or route the question before BM25 or vector search. A rewrite would also mix a second change into the storage and search comparison. The reranker stays after search.
 
-**Baselines:**
+**Baseline:**
 - **No retrieval:** the LLM answers alone. This shows what it already remembers.
-- **Code tool:** the LLM writes pandas code and runs it on the CSV. This is the strong baseline.
+
+Storage C is the control for made-up numbers. It is a RAG setup, not a second baseline.
 
 **Models:** one API model and one small local model (via Ollama).
 
@@ -112,7 +115,7 @@ About 8 columns keeps one row short. The header is repeated once per chunk, not 
 - If the context has no numbers, or any needed row is missing, answer exactly: `I don't know`.
 - Reply with the answer only. No explanation, and no row ids.
 
-The no-retrieval baseline does not use this prompt. That run has no rows, so it measures what the model already remembers. The code tool does not use it either. The model does the arithmetic itself on compare, trend, and aggregate questions. It does not call pandas. That stays the code tool's job.
+The no-retrieval baseline does not use this prompt. That run has no rows, so it measures what the model already remembers. On compare, trend, and aggregate questions, the RAG model does the arithmetic itself from the retrieved rows.
 
 - **Accuracy:** an answer is right if it is within 1% of the true number. Yes/no questions use exact match.
 - **Recall@k:** did search find the right rows?
@@ -135,7 +138,6 @@ rag-statqa/
 │   ├── make_questions.py# build questions + answers from CSV
 │   ├── retrieve.py      # BM25, dense, hybrid, rerank
 │   ├── generate.py      # prompt + LLM call
-│   ├── code_tool.py     # pandas baseline
 │   └── evaluate.py      # metrics
 ├── eval/questions.jsonl
 ├── results/             # CSVs + charts per run
@@ -160,7 +162,7 @@ rag-statqa/
 | 3 | Download data, cut columns and years, set up the repo | data loads in one script; a note in `paper/record_notes_for_report.md` |
 | 4–5 | Build the questions + answers from the CSV | 300+ questions, all 5 types; a note in `paper/record_notes_for_report.md` |
 | 6–7 | Build ingest (A/B/C), search, and LLM call | one question runs end to end; a note in `paper/record_notes_for_report.md` |
-| 8 | Add the baselines: no retrieval + code tool | all setups run; a note in `paper/record_notes_for_report.md` |
+| 8 | Add the no-retrieval baseline | the baseline runs; a note in `paper/record_notes_for_report.md` |
 | 9 | Run all experiments, fix seeds, save configs | full results table; a note in `paper/record_notes_for_report.md` |
 | 10 | Read 30–50 wrong answers by hand and group them by cause | error types with examples in `paper/record_notes_for_report.md` |
 | 11–13 | Write the research report in `report.md` and make 2–3 charts | full draft; every number from `results/`; decisions and limits checked against `paper/record_notes_for_report.md` |
@@ -182,11 +184,11 @@ The written result is `report.md` (about 4–6 pages). Reading notes stay in `pa
 | Section | Write this | Take it from |
 |---|---|---|
 | 1. Intro | The problem, the research question, the hypothesis, and 3 main findings | Section 2 of this file, the results table, and `paper/record_notes_for_report.md` |
-| 2. Related work | RAG, table QA, and text-to-SQL / code tools (~10 papers) | `paper/notes.md` |
-| 3. Setup | Datasets, chunking, how questions were built, storage A/B/C, search methods, baselines, models, metrics | Sections 3–7 of this file, plus decisions in `paper/record_notes_for_report.md` |
+| 2. Related work | RAG, table QA, and retrieval over tables (~10 papers) | `paper/notes.md` |
+| 3. Setup | Datasets, chunking, how questions were built, storage A/B/C, search methods, the no-retrieval baseline, models, metrics | Sections 3–7 of this file, plus decisions in `paper/record_notes_for_report.md` |
 | 4. Results | One main table of all setups × question types, plus 2–3 charts | `results/` |
 | 5. Error analysis | 30–50 wrong answers grouped by cause, each group with an example | Day-10 notes in `paper/record_notes_for_report.md`, and the run logs |
-| 6. Limits | Small benchmark, few datasets, many template questions | What was actually run, from `paper/record_notes_for_report.md` |
+| 6. Limits | Small benchmark, few datasets, many template questions, and no code-tool or agent run | What was actually run, from `paper/record_notes_for_report.md` |
 | 7. Conclusion | What the comparison showed, and what it does not show | Sections 4 and 5, plus `paper/record_notes_for_report.md` |
 | AI acknowledgement | What AI did for the writing, the figures, and the code, and how it was checked | Section 10.1 |
 
@@ -208,7 +210,7 @@ Written on day 14, as the last part of `report.md`, and repeated in the README. 
 | Any AI image that is used | Label it in the caption ("Generated with …") and mention it in the statement. |
 
 **3. Code (AI-assisted coding).** Declare it. It is part of the research process, and good judgement about it is a strength.
-- Say what was yours and what the AI did. You designed the experiment (storage A/B/C, search methods, baselines, questions, metrics); the implementation was AI-assisted.
+- Say what was yours and what the AI did. You designed the experiment (storage A/B/C, search methods, the no-retrieval baseline, questions, metrics); the implementation was AI-assisted.
 - Say how it was checked: tests, manual review, and the one-command reproducible run.
 - Link the GitHub repo, with the README and `requirements.txt`, so reviewers can see it runs.
 - Understand every file before submitting. Interviewers will ask "why did you implement X this way?" or "what happens if…?". Not being able to explain your own code is the real risk, not the AI use.

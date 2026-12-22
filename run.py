@@ -19,7 +19,6 @@
 #   src/rag/10_generate.py
 #   — or, instead of search + generate —
 #   src/rag/11_baseline_no_retrieval.py
-#   src/rag/12_baseline_code_tool.py
 #
 # After the run:
 #   src/rag/13_evaluate.py         # writes into results/
@@ -137,7 +136,38 @@ def retrieve(config, question):
     return hits
 
 
+def run_baseline(config, item):
+    baseline = config.get("baseline")
+    model = config.get("model", "api")
+    if baseline == "no_retrieval":
+        module = _load_module("11_baseline_no_retrieval.py", "baseline_no_retrieval")
+        result = module.answer_question(item["question"], model=model)
+    else:
+        raise ValueError(
+            "search is none, so the config needs baseline: no_retrieval"
+        )
+    record = {
+        "id": item["id"],
+        "type": item["type"],
+        "dataset": item["dataset"],
+        "question": item["question"],
+        "gold": item["answer"],
+        "rows_needed": item["rows_needed"],
+        "retrieved": [],
+        "recall_hit": None,
+        "answer": result["answer"],
+        "prompt_tokens": result["prompt_tokens"],
+        "completion_tokens": result["completion_tokens"],
+        "seconds": result["seconds"],
+        "model_name": result["model_name"],
+        "baseline": baseline,
+    }
+    return record
+
+
 def run_one(config, item, search_only):
+    if config.get("search") in (None, "none"):
+        return run_baseline(config, item)
     hits = retrieve(config, item["question"])
     record = {
         "id": item["id"],
@@ -182,10 +212,8 @@ def main(argv=None):
 
     config = load_config(args.config)
     search = config.get("search")
-    if search in (None, "none"):
-        raise NotImplementedError(
-            "Baselines are day 8. Use a RAG config such as configs/a_bm25.yaml."
-        )
+    if search in (None, "none") and args.search_only:
+        raise ValueError("Baselines have no search step. Drop --search-only.")
 
     questions = load_questions(config["dataset"])
     if args.question_id:
@@ -209,13 +237,15 @@ def main(argv=None):
             extra = ""
             if not args.search_only:
                 extra = f" answer={record['answer']!r}"
+            if record.get("code_error"):
+                extra += f" code_error={record['code_error']!r}"
             print(f"{record['id']} retrieved=[{retrieved}]{extra}")
             if record["recall_hit"]:
                 hits += 1
 
     scored = sum(1 for item in questions if item["rows_needed"])
     print(f"wrote {len(questions)} rows -> {out_path.relative_to(ROOT)}")
-    if scored:
+    if scored and config.get("search") not in (None, "none"):
         print(f"recall@{config.get('top_k', 5)}: {hits}/{scored} questions with needed rows")
 
 

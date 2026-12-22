@@ -158,9 +158,8 @@ def _call_ollama(system_prompt, user_message):
     }
 
 
-def generate(question, chunks, model="api"):
-    """Call the configured model and return the answer plus cost fields."""
-    system_prompt, user_message = build_prompt(question, chunks)
+def complete(system_prompt, user_message, model="api"):
+    """Call the configured model with an explicit prompt pair."""
     started = time.perf_counter()
     if model == "ollama":
         result = _call_ollama(system_prompt, user_message)
@@ -172,3 +171,9 @@ def generate(question, chunks, model="api"):
     result["system_prompt"] = system_prompt
     result["user_message"] = user_message
     return result
+
+
+def generate(question, chunks, model="api"):
+    """Call the configured model and return the answer plus cost fields."""
+    system_prompt, user_message = build_prompt(question, chunks)
+    return complete(system_prompt, user_message, model=model)
