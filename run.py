@@ -53,19 +53,27 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent
+_RAG_DIR = ROOT / "src" / "rag"
+if str(_RAG_DIR) not in sys.path:
+    sys.path.insert(0, str(_RAG_DIR))
+import runtime  # noqa: E402  # pin OpenMP before faiss / torch
 QUESTIONS_PATH = ROOT / "eval" / "questions.jsonl"
 RESULTS_DIR = ROOT / "results"
 CONFIG_DIR = ROOT / "configs"
 QUESTION_TYPES = ("lookup", "compare", "trend", "aggregate", "unanswerable")
 DATASETS = ("co2", "ai_models", "energy")
 SKIP_CONFIGS = {"baseline_code_tool"}
+_MODULES = {}
 
 
 def _load_module(filename, name):
+    if name in _MODULES:
+        return _MODULES[name]
     path = ROOT / "src" / "rag" / filename
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    _MODULES[name] = module
     return module
 
 

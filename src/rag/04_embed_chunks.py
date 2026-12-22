@@ -17,7 +17,13 @@ import json
 import sys
 from pathlib import Path
 
+_RAG_DIR = Path(__file__).resolve().parent
+if str(_RAG_DIR) not in sys.path:
+    sys.path.insert(0, str(_RAG_DIR))
+import runtime  # noqa: E402  # pin OpenMP before torch / faiss
+
 import numpy as np
+import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 CHUNK_DIR = ROOT / "data" / "processed" / "chunks"
@@ -32,6 +38,37 @@ MODEL_NAME = "BAAI/bge-small-en-v1.5"
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 
 _MODEL = None
+_DEVICE = None
+
+
+def pick_device():
+    """Pick CUDA, then MPS, then CPU.
+
+    sentence-transformers uses the Apple GPU when MPS is available. PyTorch
+    2.16 ships Metal 3.2 kernels, which macOS 14 cannot load. Probe the same
+    embedding lookup the encoder uses, and fall back to CPU if that fails.
+    """
+    global _DEVICE
+    if _DEVICE is not None:
+        return _DEVICE
+
+    if torch.cuda.is_available():
+        _DEVICE = "cuda"
+        return _DEVICE
+
+    mps = getattr(torch.backends, "mps", None)
+    if mps is not None and mps.is_available():
+        try:
+            table = torch.nn.Embedding(4, 4).to("mps")
+            ids = torch.arange(2, device="mps")
+            _ = table(ids).sum().item()
+            _DEVICE = "mps"
+            return _DEVICE
+        except Exception:
+            pass
+
+    _DEVICE = "cpu"
+    return _DEVICE
 
 
 def chunk_path(dataset, storage):
@@ -76,7 +113,11 @@ def load_model():
     if _MODEL is None:
         from sentence_transformers import SentenceTransformer
 
-        _MODEL = SentenceTransformer(MODEL_NAME)
+        device = pick_device()
+        if device == "cpu":
+            torch.set_num_threads(1)
+        _MODEL = SentenceTransformer(MODEL_NAME, device=device)
+        print(f"embedding model {MODEL_NAME} on {device}")
     return _MODEL
 
 

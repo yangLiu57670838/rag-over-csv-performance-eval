@@ -33,6 +33,7 @@ def _load_module(filename, name):
 
 
 HYBRID = _load_module("08_search_hybrid.py", "search_hybrid")
+EMBED = HYBRID.DENSE_SEARCH.EMBED
 
 
 def load_model():
@@ -40,7 +41,11 @@ def load_model():
     if _MODEL is None:
         from sentence_transformers import CrossEncoder
 
-        _MODEL = CrossEncoder(MODEL_NAME)
+        device = EMBED.pick_device()
+        if device == "cpu":
+            EMBED.torch.set_num_threads(1)
+        _MODEL = CrossEncoder(MODEL_NAME, device=device)
+        print(f"reranker {MODEL_NAME} on {device}")
     return _MODEL
 
 

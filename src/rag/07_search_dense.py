@@ -17,6 +17,11 @@ import importlib.util
 import sys
 from pathlib import Path
 
+_RAG_DIR = Path(__file__).resolve().parent
+if str(_RAG_DIR) not in sys.path:
+    sys.path.insert(0, str(_RAG_DIR))
+import runtime  # noqa: E402  # pin OpenMP before faiss / torch
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
