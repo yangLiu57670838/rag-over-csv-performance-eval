@@ -238,6 +238,31 @@ What ran:
 - Seed 0, `top_k` 5, model `gpt-4o-mini`. Every saved answer used that API model.
 - The code-tool baseline stayed out of the comparison.
 
+### Questions per search method
+
+Each RAG search method ran the same 370 questions. Storage A, B, and C each used that same set. Counts match `eval/questions.jsonl` and the `n` column in `results/grid_metrics.csv`. AI models have no trend questions, because each model is one row.
+
+| Search method | Dataset | Total | Lookup | Compare | Trend | Aggregate | Unanswerable |
+|---|---|---:|---:|---:|---:|---:|---:|
+| BM25 | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| BM25 | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| BM25 | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| BM25 | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+| Dense | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| Dense | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| Dense | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| Dense | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+| Hybrid | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| Hybrid | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| Hybrid | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| Hybrid | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+| Hybrid + reranker | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| Hybrid + reranker | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| Hybrid + reranker | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| Hybrid + reranker | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+
+The no-retrieval baseline used the same question counts on each dataset.
+
 What did not run:
 - The local Ollama model. Ollama is not installed on this Mac, so the PRD’s second model is still open. Record that in the limits.
 

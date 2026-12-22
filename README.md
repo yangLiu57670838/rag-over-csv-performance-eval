@@ -2,8 +2,6 @@
 
 Can retrieve-then-read RAG answer number questions about statistical tables, and does the way each row is stored change the result?
 
-The plan is in `prd.md`. The full grid is `python run.py --all`. Keep the Mac awake until `results/grid_metrics.csv` exists.
-
 ## How to run
 
 ```bash
@@ -91,6 +89,31 @@ Answer: `0.04962238975`. Rows needed: every Myanmar row from 2018 through 2025.
 
 `What was Guinea-Bissau's flaring CO2 per person in 1850?`  
 Answer: `I don't know`.
+
+## Questions per search method
+
+The full grid used the same 370 questions for every RAG search method. Storage A, B, and C each ran that same set. Counts below are from `eval/questions.jsonl` and match the `n` column in `results/grid_metrics.csv`. AI models have no trend questions, because each model is one row.
+
+| Search method | Dataset | Total | Lookup | Compare | Trend | Aggregate | Unanswerable |
+|---|---|---:|---:|---:|---:|---:|---:|
+| BM25 | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| BM25 | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| BM25 | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| BM25 | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+| Dense | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| Dense | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| Dense | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| Dense | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+| Hybrid | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| Hybrid | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| Hybrid | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| Hybrid | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+| Hybrid + reranker | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| Hybrid + reranker | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| Hybrid + reranker | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| Hybrid + reranker | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+
+The no-retrieval baseline used the same question counts on each dataset.
 
 ## Evaluation metrics
 
