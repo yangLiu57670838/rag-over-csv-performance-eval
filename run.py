@@ -248,6 +248,10 @@ def main(argv=None):
     if scored and config.get("search") not in (None, "none"):
         print(f"recall@{config.get('top_k', 5)}: {hits}/{scored} questions with needed rows")
 
+    evaluate = _load_module("13_evaluate.py", "evaluate")
+    _, metric_rows, paths = evaluate.evaluate_answers(out_path, config, stem=stem)
+    evaluate.print_summary(metric_rows, paths)
+
 
 if __name__ == "__main__":
     try:

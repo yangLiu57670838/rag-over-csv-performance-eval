@@ -126,7 +126,7 @@ This description stores no cell values.
 
 The four methods test whether search finds the rows a question needs, and whether a stronger retriever can still recover questions that need many rows.
 
-Dense search embeds chunks and questions with `BAAI/bge-small-en-v1.5`.
+Dense search embeds chunks and questions with `BAAI/bge-small-en-v1.5`. Hybrid + reranker then rescores each question-chunk pair with `BAAI/bge-reranker-base`, a BGE cross-encoder that reads the question and one chunk together.
 
 Each dataset is searched in its own index. See Day 3.
 
@@ -146,7 +146,7 @@ On the lookup `What was Hungary's flaring CO2 per person in 2003?`, dense search
 
 On the lookup `What was Hungary's flaring CO2 per person in 2003?`, hybrid search ranked `Hungary|2003` first for both storage A and storage B, with `top_k` 5. Storage C has one chunk, so every question retrieves `metadata`.
 
-**Hybrid + reranker is the fourth path.** `src/rag/09_rerank.py` takes the hybrid candidate list and rescores each question-chunk pair with `BAAI/bge-reranker-base`. Hybrid first returns `max(top_k * 4, 20)` rows, then the reranker keeps `top_k`. The question is not rewritten. The reranker stays after search, as `prd.md` requires. `run.py --config configs/a_hybrid_rerank.yaml` runs this path when `rerank: true`.
+**Hybrid + reranker is the fourth path.** `src/rag/09_rerank.py` takes the hybrid candidate list and rescores each question-chunk pair with `BAAI/bge-reranker-base`. That is a BGE cross-encoder, in the same family as the dense model `BAAI/bge-small-en-v1.5`. It reads the question and one chunk together, so it can reorder a short candidate list. Questions and chunks are English, and `base` is the smaller checkpoint, matching the choice of the small BGE encoder. Hybrid first returns `max(top_k * 4, 20)` rows, then the reranker keeps `top_k`. The question is not rewritten. The reranker stays after search, as `prd.md` requires. `run.py --config configs/a_hybrid_rerank.yaml` runs this path when `rerank: true`.
 
 On the lookup `What was Hungary's flaring CO2 per person in 2003?`, the reranker ranked `Hungary|2003` first for both storage A and storage B, with `top_k` 5. Storage C has one chunk, so every question retrieves `metadata`.
 
@@ -163,6 +163,42 @@ How the no-retrieval baseline was set up, and what it is measuring.
 ## Day 9 — Experiments
 
 Which configs ran, which were dropped, seeds, and where the result files live.
+
+### Evaluation metrics
+
+Each run is scored as written. The model answer is checked against the true answer. Scores are saved per question, then averaged overall and by question type.
+
+The LLM run with no search and every RAG run share the answer scores. RAG runs also score search.
+
+| Metric | LLM | RAG |
+|---|---|---|
+| Accuracy | Yes | Yes |
+| Made-up numbers | Yes | Yes |
+| Refusal | Yes | Yes |
+| Cost and speed | Yes | Yes |
+| Recall@k | — | Yes |
+| Answer labels | — | Yes |
+
+**Accuracy.** A number is right if it is within 1% of the true value. Names and `up` / `down` must match. Hard questions must say `I don't know`.
+
+**Recall@k.** RAG only. Search must return every row the question needs. Missing one row is a miss. Hard questions skip this score. `k` is usually 5. An average over 8 to 12 years needs more rows than 5, so those questions miss recall.
+
+**Made-up numbers.** The model gave a number, but the needed rows were missing, the table stored no numbers, the question cannot be answered, or the LLM had no rows. `I don't know`, a name, and `up` / `down` are not made-up numbers. Storage C is the check: the text has column names and no cells, so any number was guessed or remembered.
+
+**Refusal.** The share of hard questions that got `I don't know`. On those questions, that reply is also a right answer. On other questions, that reply is usually wrong.
+
+**Cost and speed.** Average tokens and seconds per question.
+
+**Answer labels.** RAG only. Each answer gets one label. The LLM run with no search gets no label.
+
+- **quoted.** Lookup. The right row was found, and the number matches.
+- **computed.** Compare, trend, or average. Every needed row was found. The answer can still be wrong.
+- **ungrounded.** An answer was given, but the needed rows were not all there, or the table stored no numbers.
+- **refusal.** The answer is `I don't know`.
+
+If a run only searches and does not answer, recall can still be scored. The other scores wait until the model answers.
+
+On the lookup for Hungary's flaring CO2 per person in 2003, BM25 with raw rows found the right row and answered `0.014465767`. That is right, a search hit, not a made-up number, and labeled `quoted`. The LLM with no search said `I don't know`: wrong, no search score, not a made-up number, and a refusal.
 
 ## Day 10 — Wrong answers
 

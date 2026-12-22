@@ -21,7 +21,7 @@ The same chunks are searched four ways. Only the retriever changes.
 
 The four methods test whether search finds the rows a question needs, and whether a stronger retriever can still recover questions that need many rows.
 
-Dense search embeds chunks and questions with `BAAI/bge-small-en-v1.5`.
+Dense search embeds chunks and questions with `BAAI/bge-small-en-v1.5`. Hybrid + reranker then rescores each question-chunk pair with `BAAI/bge-reranker-base`, a BGE cross-encoder that reads the question and one chunk together.
 
 ## Benchmark generate rules
 
@@ -51,3 +51,35 @@ Answer: `0.04962238975`. Rows needed: every Myanmar row from 2018 through 2025.
 
 `What was Guinea-Bissau's flaring CO2 per person in 1850?`  
 Answer: `I don't know`.
+
+## Evaluation metrics
+
+Each run is scored as written. The model answer is checked against the true answer. Scores are saved per question, then averaged overall and by question type.
+
+The LLM run with no search and every RAG run share the answer scores. RAG runs also score search.
+
+| Metric | What it checks | LLM | RAG |
+|---|---|---|---|
+| Accuracy | The answer is right | Yes | Yes |
+| Made-up numbers | A number was given with no rows to back it | Yes | Yes |
+| Refusal | Hard questions get `I don't know` | Yes | Yes |
+| Cost and speed | Tokens and seconds | Yes | Yes |
+| Recall@k | Search found every needed row | — | Yes |
+| Answer labels | Where the RAG answer came from | — | Yes |
+
+**Accuracy.** A number is right if it is within 1% of the true value. Names and `up` / `down` must match. Hard questions must say `I don't know`.
+
+**Recall@k.** Search must return every row the question needs. Missing one row is a miss. Hard questions skip this score. `k` is usually 5.
+
+**Made-up numbers.** The model gave a number, but the needed rows were missing, the table stored no numbers, the question cannot be answered, or the LLM had no rows. `I don't know`, a name, and `up` / `down` are not made-up numbers.
+
+**Refusal.** The share of hard questions that got `I don't know`.
+
+**Cost and speed.** Average tokens and seconds per question.
+
+**Answer labels.** RAG only. Each answer gets one label.
+
+- **quoted.** Lookup. The right row was found, and the number matches.
+- **computed.** Compare, trend, or average. Every needed row was found. The answer can still be wrong.
+- **ungrounded.** An answer was given, but the needed rows were not all there, or the table stored no numbers.
+- **refusal.** The answer is `I don't know`.
