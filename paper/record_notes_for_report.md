@@ -140,6 +140,8 @@ One question now runs end to end. `python run.py --config configs/a_bm25.yaml --
 
 **Dense search is the second path.** `src/rag/04_embed_chunks.py` embeds each chunk with `BAAI/bge-small-en-v1.5` and writes `indexes/<dataset>_<storage>/embeddings.npy`, plus the chunk list used for that matrix. Vectors are L2-normalized. `src/rag/05_build_faiss_index.py` stores them in a FAISS `IndexFlatIP` index, so inner product is cosine similarity. `src/rag/07_search_dense.py` embeds the original question with the same model. BGE v1.5 gets its retrieval prefix on the query only: `Represent this sentence for searching relevant passages:`. The question itself is not rewritten. `run.py --config configs/a_dense.yaml` builds the embeddings and the FAISS index if they are missing.
 
+**Embedding runs on CPU on this Mac.** This machine is macOS 14.6 with PyTorch 2.16. sentence-transformers picked the Apple GPU, then the first batch failed: Metal kernel `index_check_bounds_long` is language version 3.2, which this OS cannot load. Capping `PYTORCH_MPS_METAL_VERSION` to 3.1 or 3.0 did not help, because the shipped shader library is already compiled at 3.2. `pick_device()` in `src/rag/04_embed_chunks.py` probes that lookup and falls back to CPU. The reranker in `src/rag/09_rerank.py` uses the same device. All nine embedding files were written on CPU: 8,028 CO₂ vectors, 7,731 energy vectors, and 1,076 AI-model vectors for storages A and B, plus one metadata vector for each storage C. Each vector is 384-dimensional and L2-normalized.
+
 On the lookup `What was Hungary's flaring CO2 per person in 2003?`, dense search ranked `Hungary|2003` first for both storage A and storage B, with `top_k` 5. Storage C has one chunk, so every question retrieves `metadata`.
 
 **Hybrid search is the third path.** `src/rag/08_search_hybrid.py` runs BM25 and dense search for the same question, then merges the two lists. BM25 scores and cosine scores are on different scales, so the merge uses reciprocal rank fusion: each list votes `1 / (60 + rank)`. Each method first returns a wider candidate list, `max(top_k * 4, 20)`, and the merge keeps `top_k`. A row found by both methods gets both votes. The question is not rewritten. `run.py --config configs/a_hybrid.yaml` builds the BM25 and FAISS indexes if they are missing.
@@ -163,6 +165,12 @@ How the no-retrieval baseline was set up, and what it is measuring.
 ## Day 9 — Experiments
 
 Which configs ran, which were dropped, seeds, and where the result files live.
+
+**The first full-grid start finished BM25, then crashed on dense search.** `caffeinate -dims python -u run.py --all --resume` wrote `results/a_bm25_answers.jsonl` (180 rows) and the BM25 metric files. The next block was `=== a_dense | co2 ===`. The BGE model loaded on CPU, then Python died with `zsh: segmentation fault`. The crash report is `Python-2026-12-22-235843.ips`: `EXC_BAD_ACCESS` at address `0x8` inside OpenMP `__kmp_suspend_64`, on the first BGE `layer_norm` after FAISS was loaded. `results/a_dense_answers.jsonl` was opened and left empty, so `--resume` will start dense from the first question. BM25 answers stay.
+
+**Cause.** This venv has three copies of `libomp.dylib`: one in `torch`, one in `faiss`, and one in `sklearn`. FAISS, PyTorch, and scikit-learn each ship their own OpenMP runtime on macOS. Dense search loads the FAISS index, then encodes the question. Those two runtimes in one process crashed. The leaked-semaphore warning after the crash is from that killed process, not a separate bug.
+
+**Fix.** `src/rag/runtime.py` sets `OMP_NUM_THREADS=1` (and the matching BLAS thread variables) on macOS before FAISS or PyTorch load. `run.py` also keeps each RAG module in memory, so the encoder is loaded once per process. After that change, one dense question, one hybrid question, and one hybrid+rerank question ran without a crash. The grid was then resumed with `caffeinate -dims python -u run.py --all --resume`.
 
 ### Evaluation metrics
 
@@ -220,11 +228,28 @@ Two runs used that mixed set: BM25 with raw rows, and the LLM with no search. Sc
 
 **What this pilot does not cover.** Storage B and C, dense search, hybrid search, the reranker, energy, AI models, and the local model. Those wait for the full grid. The code-tool baseline stays out of the comparison.
 
-### Full grid runs locally
+### Full grid
 
-The first local start completed CO₂ storage A for BM25, dense, and hybrid, then stopped during hybrid + reranker. Those files are a partial run, not the results table.
+The full grid finished on 23 Dec 2026. The official results table is `results/grid_metrics.csv`. Each run also wrote `results/<stem>_answers.jsonl`, `results/<stem>_eval.csv`, and `results/<stem>_metrics.csv`. CO₂ stems have no dataset suffix. Energy and AI-model stems end in `_energy` or `_ai_models`.
 
-Day 9 is `python run.py --all --resume`. Configs still default to CO₂. `--dataset` repeats the same storage and search on energy and AI models. The official scores are `results/grid_metrics.csv` and the per-run `*_metrics.csv` files.
+What ran:
+- 13 configs: storage A/B/C × BM25, dense, hybrid, hybrid + reranker, plus the no-retrieval baseline.
+- 3 datasets: CO₂ (180 questions), energy (100), AI models (90). 370 questions, 39 runs, 4,810 answers.
+- Seed 0, `top_k` 5, model `gpt-4o-mini`. Every saved answer used that API model.
+- The code-tool baseline stayed out of the comparison.
+
+What did not run:
+- The local Ollama model. Ollama is not installed on this Mac, so the PRD’s second model is still open. Record that in the limits.
+
+The first start crashed on dense search, as noted above. The resume completed every remaining config. `results/grid_metrics.csv` has one overall row and one row per question type for each of the 39 runs.
+
+Patterns a reader can check in that file, before Day 10 reads the wrong answers:
+- On CO₂, every storage A/B RAG setup has aggregate accuracy 0 and aggregate recall@k 0. `top_k` is 5, and an average needs 8 to 12 years.
+- Storage C accuracy on CO₂ is 0.111 for every search method. That is 20/180, the unanswerable questions. Lookup, compare, trend, and aggregate all refused. Made-up rate is 0.
+- No-retrieval accuracy is 0.233 on CO₂, 0.300 on AI models, and 0.290 on energy. Lookup accuracy is 0 on all three. AI-model no-retrieval is the only run with a made-up rate above 0 (0.100 overall).
+- On CO₂, the highest overall accuracy among A/B RAG setups is `b_hybrid_rerank` at 0.789. Dense search is below BM25 for storage A (0.689 vs 0.717).
+
+Day 10 reads 30–50 wrong answers from the `*_eval.csv` files and groups them by cause. Those notes, not this summary, are the source for report section 5.
 
 ## Day 10 — Wrong answers
 

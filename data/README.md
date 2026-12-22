@@ -8,7 +8,7 @@ python data/download.py
 python src/rag/01_load_data.py
 ```
 
-Download date: 2026-12-07.
+Download date: 2026-12-22.
 Year filter: 1990 onward.
 Country tables keep rows with an ISO alpha-3 code, so continents,
 income groups, and world totals are dropped.
@@ -47,9 +47,9 @@ One row per notable model. OWID's chart uses this Epoch AI file.
 - File URL: https://epoch.ai/data/notable_ai_models.csv
 - Version: notable-models CSV (no numbered release; sha256 is the snapshot)
 - Saved as: `data/raw/notable_ai_models.csv`
-- sha256: `05b26d3b445d1f6037aeb138ae2aed34bef5d0dc7146a512c9eb50a55ec436fc`
-- Size: 2299814 bytes
-- Filtered rows: 1060 (1060 models, 1990–2026)
+- sha256: `0f6f82dbd88f7d74f10cac2969fb4e8d0ab35d75939b7a3a57839ee0acb201d0`
+- Size: 2314854 bytes
+- Filtered rows: 1076 (1076 models, 1990–2026)
 - Filtered file: `data/processed/ai_models.csv` (not committed)
 
 Columns kept:
