@@ -126,15 +126,21 @@ This description stores no cell values.
 
 The four methods test whether search finds the rows a question needs, and whether a stronger retriever can still recover questions that need many rows.
 
+Dense search embeds chunks and questions with `BAAI/bge-small-en-v1.5`.
+
 Each dataset is searched in its own index. See Day 3.
 
 **BM25 is the first search path.** `src/rag/03_build_bm25_index.py` reads `data/processed/chunks/<dataset>_<storage>.jsonl`, tokenizes each chunk to lowercase alphanumeric words, and writes `indexes/<dataset>_<storage>/bm25.pkl`. `src/rag/06_search_bm25.py` tokenizes the original question the same way and returns the top-k row ids. The question is not rewritten. `run.py --config configs/a_bm25.yaml` builds the index if it is missing, then searches. `--search-only` skips the LLM call.
 
 On the lookup `What was Hungary's flaring CO2 per person in 2003?`, BM25 ranked `Hungary|2003` first for both storage A and storage B, with `top_k` 5. Storage C has one chunk, so every question retrieves `metadata`.
 
-`src/rag/10_generate.py` keeps the negative prompt and now calls either the API model (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL`) or Ollama (`model: ollama`). Dense search, hybrid search, and the reranker are still unbuilt. One question has not yet finished generate, because this machine had no API key and no Ollama process.
+`src/rag/10_generate.py` keeps the negative prompt and now calls either the API model (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL`) or Ollama (`model: ollama`). Hybrid search and the reranker are still unbuilt. One question has not yet finished generate, because this machine had no API key and no Ollama process.
 
-Dense search uses `faiss-cpu` because each rebuilt index holds only a few thousand row vectors, so local nearest-neighbour search is enough, and a vector database such as Chroma or Pinecone would add a service this comparison does not need.
+**Dense search is the second path.** `src/rag/04_embed_chunks.py` embeds each chunk with `BAAI/bge-small-en-v1.5` and writes `indexes/<dataset>_<storage>/embeddings.npy`, plus the chunk list used for that matrix. Vectors are L2-normalized. `src/rag/05_build_faiss_index.py` stores them in a FAISS `IndexFlatIP` index, so inner product is cosine similarity. `src/rag/07_search_dense.py` embeds the original question with the same model. BGE v1.5 gets its retrieval prefix on the query only: `Represent this sentence for searching relevant passages:`. The question itself is not rewritten. `run.py --config configs/a_dense.yaml` builds the embeddings and the FAISS index if they are missing.
+
+On the lookup `What was Hungary's flaring CO2 per person in 2003?`, dense search ranked `Hungary|2003` first for both storage A and storage B, with `top_k` 5. Storage C has one chunk, so every question retrieves `metadata`.
+
+**No vector database.** Dense search only needs the chunk embeddings and a local similarity search. `src/rag/04_embed_chunks.py` embeds every chunk with BGE and saves that matrix. At question time the same model embeds the original question, and search ranks the stored vectors. The largest index is about 8,000 CO₂ rows, so the matrix fits in memory and a full scan is cheap. `prd.md` names FAISS as the local nearest-neighbour tool for that ranking. A hosted vector database is built to serve a large, changing corpus to many clients. This comparison rebuilds a small static index per dataset and storage mode, then searches it on the same machine. BM25 runs skip embeddings entirely.
 
 ## Day 8 — Baselines
 

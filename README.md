@@ -21,6 +21,8 @@ The same chunks are searched four ways. Only the retriever changes.
 
 The four methods test whether search finds the rows a question needs, and whether a stronger retriever can still recover questions that need many rows.
 
+Dense search embeds chunks and questions with `BAAI/bge-small-en-v1.5`.
+
 ## Benchmark generate rules
 
 Questions are built by `src/make_questions.py` from the filtered CSVs. The gold answer is computed with pandas. Each type below is one kind of question in `eval/questions.jsonl`.

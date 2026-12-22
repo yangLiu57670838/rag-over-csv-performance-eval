@@ -24,8 +24,9 @@
 # After the run:
 #   src/rag/13_evaluate.py         # writes into results/
 #
-# First BM25 check, without an LLM call:
+# First checks, without an LLM call:
 #   python run.py --config configs/a_bm25.yaml --search-only --limit 1
+#   python run.py --config configs/a_dense.yaml --search-only --limit 1
 
 import argparse
 import importlib.util
@@ -91,6 +92,16 @@ def ensure_bm25(dataset, storage):
     return bm25
 
 
+def ensure_dense(dataset, storage):
+    embed = _load_module("04_embed_chunks.py", "embed_chunks")
+    faiss_index = _load_module("05_build_faiss_index.py", "build_faiss_index")
+    if not embed.embeddings_path(dataset, storage).exists():
+        embed.build_one(dataset, storage)
+    if not faiss_index.faiss_path(dataset, storage).exists():
+        faiss_index.build_one(dataset, storage)
+    return embed, faiss_index
+
+
 def retrieve(config, question):
     search = config["search"]
     dataset = config["dataset"]
@@ -101,8 +112,13 @@ def retrieve(config, question):
         ensure_bm25(dataset, storage)
         search_bm25 = _load_module("06_search_bm25.py", "search_bm25")
         return search_bm25.search_dataset(question, dataset, storage, top_k)
+    if search == "dense":
+        ensure_chunks(dataset, storage)
+        ensure_dense(dataset, storage)
+        search_dense = _load_module("07_search_dense.py", "search_dense")
+        return search_dense.search_dataset(question, dataset, storage, top_k)
     raise NotImplementedError(
-        f"search {search!r} is not wired yet. First path is search: bm25."
+        f"search {search!r} is not wired yet. Wired paths: bm25, dense."
     )
 
 
