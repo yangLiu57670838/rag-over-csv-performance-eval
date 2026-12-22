@@ -1,5 +1,45 @@
 # RAG over statistical data
 
+Can retrieve-then-read RAG answer number questions about statistical tables, and does the way each row is stored change the result?
+
+The plan is in `prd.md`. The full grid is `python run.py --all`. Keep the Mac awake until `results/grid_metrics.csv` exists.
+
+## How to run
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # then set OPENAI_API_KEY
+python data/download.py
+python src/rag/01_load_data.py
+python src/make_questions.py
+python src/rag/02_make_chunks.py
+python src/rag/03_build_bm25_index.py
+python src/rag/04_embed_chunks.py
+python src/rag/05_build_faiss_index.py
+```
+
+One question:
+
+```bash
+python run.py --config configs/a_bm25.yaml --question-id q0001
+```
+
+Pilot, 10 questions of each type:
+
+```bash
+python run.py --config configs/a_bm25.yaml --per-type 10
+```
+
+Full grid:
+
+```bash
+caffeinate -dims python -u run.py --all --resume
+```
+
+That writes `results/grid_metrics.csv`. If the run stops, start the same command again.
+
 ## Three ways to store a chunk
 
 The same table is stored three ways. Only the text changes.

@@ -9,3 +9,5 @@ search: hybrid
 rerank: true
 model: api  # or ollama
 top_k: 5
+
+seed: 0

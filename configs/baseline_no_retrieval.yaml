@@ -9,3 +9,5 @@ search: none
 baseline: no_retrieval
 rerank: false
 model: api  # or ollama
+
+seed: 0

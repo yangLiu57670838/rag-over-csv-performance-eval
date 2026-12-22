@@ -73,7 +73,10 @@ def build_prompt(question, chunks):
 
 
 def _clean_answer(text):
-    return str(text or "").strip()
+    cleaned = str(text or "").strip()
+    if cleaned.rstrip(".") == REFUSAL:
+        return REFUSAL
+    return cleaned
 
 
 def load_env(path=ENV_PATH):
@@ -109,21 +112,34 @@ def _call_api(system_prompt, user_message):
             {"role": "user", "content": user_message},
         ],
     }
-    request = urllib.request.Request(
-        f"{base}/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=120) as response:
-            body = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"API call failed ({exc.code}): {detail}") from exc
+    last_error = None
+    body = None
+    for attempt in range(4):
+        request = urllib.request.Request(
+            f"{base}/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                body = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            last_error = RuntimeError(f"API call failed ({exc.code}): {detail}")
+            if exc.code not in {429, 500, 502, 503, 504} or attempt == 3:
+                raise last_error from exc
+        except urllib.error.URLError as exc:
+            last_error = RuntimeError(f"API call failed: {exc}")
+            if attempt == 3:
+                raise last_error from exc
+        time.sleep(2 ** attempt)
+    if body is None:
+        raise last_error
     choice = body["choices"][0]["message"]["content"]
     usage = body.get("usage") or {}
     return {

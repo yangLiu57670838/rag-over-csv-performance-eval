@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 QUESTIONS_PATH = ROOT / "eval" / "questions.jsonl"
 RESULTS_DIR = ROOT / "results"
 CONFIG_DIR = ROOT / "configs"
+DATASETS = ("co2", "energy", "ai_models")
 
 REFUSAL = "I don't know"
 RELATIVE_TOLERANCE = 0.01
@@ -82,9 +83,16 @@ def stem_from_answers(path):
 
 
 def infer_config_path(answers_path):
-    candidate = CONFIG_DIR / f"{stem_from_answers(answers_path)}.yaml"
+    stem = stem_from_answers(answers_path)
+    candidate = CONFIG_DIR / f"{stem}.yaml"
     if candidate.exists():
         return candidate
+    for dataset in DATASETS:
+        suffix = f"_{dataset}"
+        if stem.endswith(suffix):
+            candidate = CONFIG_DIR / f"{stem[: -len(suffix)]}.yaml"
+            if candidate.exists():
+                return candidate
     return None
 
 
@@ -106,7 +114,7 @@ def clean_text(value):
 
 
 def is_refusal(answer):
-    return clean_text(answer) == REFUSAL
+    return clean_text(answer).rstrip(".") == REFUSAL
 
 
 def is_numeric_gold(gold):
@@ -142,7 +150,7 @@ def answers_match(answer, gold, question_type):
     predicted = clean_text(answer)
     expected = clean_text(gold)
     if question_type == "unanswerable":
-        return predicted == expected
+        return predicted.rstrip(".") == expected
     return predicted.casefold() == expected.casefold()
 
 
@@ -421,7 +429,7 @@ def resolve_inputs(config_path, answers_path):
     if config_path is None:
         config_path = infer_config_path(answers_path)
     config = load_config(config_path) if config_path else {}
-    stem = Path(config_path).stem if config_path else stem_from_answers(answers_path)
+    stem = stem_from_answers(answers_path)
     return answers_path, config, stem
 
 

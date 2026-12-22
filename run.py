@@ -28,10 +28,25 @@
 #   python run.py --config configs/a_dense.yaml --search-only --limit 1
 #   python run.py --config configs/a_hybrid.yaml --search-only --limit 1
 #   python run.py --config configs/a_hybrid_rerank.yaml --search-only --limit 1
+#
+# Cost check before the full grid. Questions are grouped by type, so
+# --limit 50 would be lookups only. --per-type 10 keeps 10 of each type.
+#   python run.py --config configs/a_bm25.yaml --per-type 10
+#   python run.py --config configs/baseline_no_retrieval.yaml --per-type 10
+#
+# Full grid (day 9). Configs default to CO2. --dataset runs the same
+# storage and search on energy or AI models. --all runs every saved
+# config on every dataset, skips the dropped code-tool baseline, and
+# writes results/grid_metrics.csv.
+#   python run.py --all
+#   python run.py --all --dataset co2
+#   python run.py --config configs/a_bm25.yaml --dataset energy
+#   python run.py --all --resume
 
 import argparse
 import importlib.util
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -40,6 +55,10 @@ import yaml
 ROOT = Path(__file__).resolve().parent
 QUESTIONS_PATH = ROOT / "eval" / "questions.jsonl"
 RESULTS_DIR = ROOT / "results"
+CONFIG_DIR = ROOT / "configs"
+QUESTION_TYPES = ("lookup", "compare", "trend", "aggregate", "unanswerable")
+DATASETS = ("co2", "ai_models", "energy")
+SKIP_CONFIGS = {"baseline_code_tool"}
 
 
 def _load_module(filename, name):
@@ -56,6 +75,57 @@ def load_config(path):
     if not isinstance(config, dict):
         raise ValueError(f"Config {path} is empty")
     return config
+
+
+def apply_seed(config):
+    seed = int(config.get("seed", 0))
+    random.seed(seed)
+    return seed
+
+
+def take_per_type(questions, per_type):
+    if per_type < 1:
+        raise ValueError("--per-type must be at least 1")
+    picked = []
+    for question_type in QUESTION_TYPES:
+        subset = [item for item in questions if item["type"] == question_type]
+        picked.extend(subset[:per_type])
+    if not picked:
+        raise ValueError("No questions left after --per-type")
+    return picked
+
+
+def result_stem(config_path, dataset, config_dataset):
+    stem = Path(config_path).stem
+    if dataset != config_dataset:
+        return f"{stem}_{dataset}"
+    return stem
+
+
+def grid_configs():
+    paths = []
+    for path in sorted(CONFIG_DIR.glob("*.yaml")):
+        if path.stem in SKIP_CONFIGS:
+            continue
+        paths.append(path)
+    if not paths:
+        raise FileNotFoundError("No experiment configs in configs/")
+    return paths
+
+
+def load_done_records(path, search_only):
+    done = {}
+    if not path.exists():
+        return done
+    with path.open() as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            record = json.loads(line)
+            if search_only or "answer" in record:
+                done[record["id"]] = record
+    return done
 
 
 def load_questions(dataset):
@@ -198,59 +268,152 @@ def run_one(config, item, search_only):
     return record
 
 
+def select_questions(config, args):
+    questions = load_questions(config["dataset"])
+    if args.question_id:
+        questions = [item for item in questions if item["id"] == args.question_id]
+        if not questions:
+            raise ValueError(f"No question {args.question_id} for {config['dataset']}")
+    if args.per_type is not None:
+        questions = take_per_type(questions, args.per_type)
+    if args.limit is not None:
+        questions = questions[: args.limit]
+    return questions
+
+
+def run_config(config_path, args, dataset=None):
+    config = load_config(config_path)
+    config_dataset = config["dataset"]
+    if dataset:
+        if dataset not in DATASETS:
+            raise ValueError(
+                f"Unknown dataset {dataset!r}. Choose from: {', '.join(DATASETS)}"
+            )
+        config["dataset"] = dataset
+    apply_seed(config)
+    search = config.get("search")
+    if search in (None, "none") and args.search_only:
+        if args.all:
+            print(
+                f"skip {Path(config_path).stem} on {config['dataset']}: "
+                "baseline has no search"
+            )
+            return None
+        raise ValueError("Baselines have no search step. Drop --search-only.")
+
+    questions = select_questions(config, args)
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    stem = result_stem(config_path, config["dataset"], config_dataset)
+    suffix = "search" if args.search_only else "answers"
+    out_path = RESULTS_DIR / f"{stem}_{suffix}.jsonl"
+    done = load_done_records(out_path, args.search_only) if args.resume else {}
+
+    hits = 0
+    n_new = 0
+    with out_path.open("w") as handle:
+        for item in questions:
+            record = done.get(item["id"])
+            if record is None:
+                record = run_one(config, item, args.search_only)
+                n_new += 1
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            handle.flush()
+            retrieved = ", ".join(hit["row_id"] for hit in record["retrieved"])
+            extra = ""
+            if not args.search_only:
+                extra = f" answer={record['answer']!r}"
+            reused = " resume" if item["id"] in done else ""
+            print(f"{record['id']} retrieved=[{retrieved}]{extra}{reused}")
+            if record["recall_hit"]:
+                hits += 1
+
+    scored = sum(1 for item in questions if item["rows_needed"])
+    print(f"wrote {len(questions)} rows ({n_new} new) -> {out_path.relative_to(ROOT)}")
+    if scored and config.get("search") not in (None, "none"):
+        print(
+            f"recall@{config.get('top_k', 5)}: {hits}/{scored} "
+            "questions with needed rows"
+        )
+
+    evaluate = _load_module("13_evaluate.py", "evaluate")
+    _, metric_rows, paths = evaluate.evaluate_answers(out_path, config, stem=stem)
+    evaluate.print_summary(metric_rows, paths)
+    return {
+        "stem": stem,
+        "dataset": config["dataset"],
+        "config": Path(config_path).stem,
+        "metrics": metric_rows,
+        "paths": paths,
+    }
+
+
+def write_grid_metrics(runs):
+    evaluate = _load_module("13_evaluate.py", "evaluate")
+    rows = []
+    for run in runs:
+        if not run:
+            continue
+        for metric in run["metrics"]:
+            row = {
+                "dataset": run["dataset"],
+                "config": run["config"],
+                "stem": run["stem"],
+            }
+            row.update(metric)
+            rows.append(row)
+    path = RESULTS_DIR / "grid_metrics.csv"
+    fieldnames = ["dataset", "config", "stem"] + evaluate.METRIC_FIELDS
+    evaluate.write_csv(path, rows, fieldnames)
+    print(f"wrote {path.relative_to(ROOT)}")
+    return path
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Run one RAG experiment config.")
-    parser.add_argument("--config", required=True)
+    parser.add_argument("--config", help="YAML config, e.g. configs/a_bm25.yaml")
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Run every saved config on every dataset.",
+    )
+    parser.add_argument(
+        "--dataset",
+        choices=DATASETS,
+        help="Override the dataset in the config. Default configs use co2.",
+    )
     parser.add_argument("--limit", type=int, help="Answer only the first N questions.")
+    parser.add_argument(
+        "--per-type",
+        type=int,
+        help="Keep the first N questions of each type. Use this for a mixed test set.",
+    )
     parser.add_argument("--question-id", help="Answer one question id, e.g. q0001.")
     parser.add_argument(
         "--search-only",
         action="store_true",
         help="Retrieve chunks and skip the LLM call.",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Keep answers already saved for this result file.",
+    )
     args = parser.parse_args(argv)
 
-    config = load_config(args.config)
-    search = config.get("search")
-    if search in (None, "none") and args.search_only:
-        raise ValueError("Baselines have no search step. Drop --search-only.")
+    if args.all:
+        datasets = (args.dataset,) if args.dataset else DATASETS
+        runs = []
+        for dataset in datasets:
+            for config_path in grid_configs():
+                print(f"=== {config_path.stem} | {dataset} ===")
+                runs.append(run_config(config_path, args, dataset=dataset))
+        if not args.search_only:
+            write_grid_metrics(runs)
+        return
 
-    questions = load_questions(config["dataset"])
-    if args.question_id:
-        questions = [item for item in questions if item["id"] == args.question_id]
-        if not questions:
-            raise ValueError(f"No question {args.question_id} for {config['dataset']}")
-    if args.limit is not None:
-        questions = questions[: args.limit]
-
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    stem = Path(args.config).stem
-    suffix = "search" if args.search_only else "answers"
-    out_path = RESULTS_DIR / f"{stem}_{suffix}.jsonl"
-
-    hits = 0
-    with out_path.open("w") as handle:
-        for item in questions:
-            record = run_one(config, item, args.search_only)
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-            retrieved = ", ".join(hit["row_id"] for hit in record["retrieved"])
-            extra = ""
-            if not args.search_only:
-                extra = f" answer={record['answer']!r}"
-            if record.get("code_error"):
-                extra += f" code_error={record['code_error']!r}"
-            print(f"{record['id']} retrieved=[{retrieved}]{extra}")
-            if record["recall_hit"]:
-                hits += 1
-
-    scored = sum(1 for item in questions if item["rows_needed"])
-    print(f"wrote {len(questions)} rows -> {out_path.relative_to(ROOT)}")
-    if scored and config.get("search") not in (None, "none"):
-        print(f"recall@{config.get('top_k', 5)}: {hits}/{scored} questions with needed rows")
-
-    evaluate = _load_module("13_evaluate.py", "evaluate")
-    _, metric_rows, paths = evaluate.evaluate_answers(out_path, config, stem=stem)
-    evaluate.print_summary(metric_rows, paths)
+    if not args.config:
+        raise ValueError("Pass --config, or --all to run the full grid.")
+    run_config(args.config, args, dataset=args.dataset)
 
 
 if __name__ == "__main__":

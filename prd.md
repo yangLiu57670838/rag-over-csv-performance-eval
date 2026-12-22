@@ -1,8 +1,9 @@
 # RAG over Statistical Data – Project Plan
 
-**Repo:** `rag-statqa`
+**Repo:** `rag-over-csv-performance-eval`
 **Time:** 2 weeks
 **Output:** a public GitHub repo + a research report in `report.md` (4–6 pages)
+**Full run:** `python run.py --all` on a local machine with at least 16 GB RAM. Keep the Mac awake until `results/grid_metrics.csv` exists.
 
 ---
 
@@ -128,24 +129,21 @@ The no-retrieval baseline does not use this prompt. That run has no rows, so it 
 ## 8. Repo layout
 
 ```
-rag-statqa/
+rag-over-csv-performance-eval/
 ├── README.md            # question, main results table, how to run
 ├── prd.md               # this file
-├── configs/             # one YAML per experiment
+├── configs/             # one YAML per storage + search setup
 ├── data/                # download script + data README (no big files)
 ├── src/
-│   ├── ingest.py        # load data, make chunks (A / B / C)
-│   ├── make_questions.py# build questions + answers from CSV
-│   ├── retrieve.py      # BM25, dense, hybrid, rerank
-│   ├── generate.py      # prompt + LLM call
-│   └── evaluate.py      # metrics
+│   ├── make_questions.py
+│   └── rag/             # load, chunk, search, generate, evaluate
 ├── eval/questions.jsonl
 ├── results/             # CSVs + charts per run
 ├── paper/
 │   ├── notes.md         # reading notes → report section 2
 │   └── record_notes_for_report.md  # notes taken during the build → report context
 ├── report.md            # research report (the written result)
-└── run.py               # python run.py --config configs/xxx.yaml
+└── run.py               # one config, or --all for the full grid
 ```
 
 **Tools:** Python, pandas, `rank_bm25`, `sentence-transformers` (BGE), FAISS, a BGE reranker, Ollama.
@@ -163,7 +161,7 @@ rag-statqa/
 | 4–5 | Build the questions + answers from the CSV | 300+ questions, all 5 types; a note in `paper/record_notes_for_report.md` |
 | 6–7 | Build ingest (A/B/C), search, and LLM call | one question runs end to end; a note in `paper/record_notes_for_report.md` |
 | 8 | Add the no-retrieval baseline | the baseline runs; a note in `paper/record_notes_for_report.md` |
-| 9 | Run all experiments, fix seeds, save configs | full results table; a note in `paper/record_notes_for_report.md` |
+| 9 | Run all experiments, fix seeds, save configs | full results table from `results/grid_metrics.csv`; a note in `paper/record_notes_for_report.md` |
 | 10 | Read 30–50 wrong answers by hand and group them by cause | error types with examples in `paper/record_notes_for_report.md` |
 | 11–13 | Write the research report in `report.md` and make 2–3 charts | full draft; every number from `results/`; decisions and limits checked against `paper/record_notes_for_report.md` |
 | 14 | Write the AI acknowledgement (section 10.1), clean the README, link the report, test a fresh run, publish | AI statement in `report.md` and README; one command reproduces the results |

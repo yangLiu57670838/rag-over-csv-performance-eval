@@ -200,6 +200,32 @@ If a run only searches and does not answer, recall can still be scored. The othe
 
 On the lookup for Hungary's flaring CO2 per person in 2003, BM25 with raw rows found the right row and answered `0.014465767`. That is right, a search hit, not a made-up number, and labeled `quoted`. The LLM with no search said `I don't know`: wrong, no search score, not a made-up number, and a refusal.
 
+### Pilot before the full grid
+
+The plan says to test on about 50 questions first. Questions in the file are grouped by type, so the first 50 CO₂ items are all lookups. The pilot keeps 10 questions of each type instead: lookup, compare, trend, aggregate, and unanswerable. Seed is 0. The model is `gpt-4o-mini`. Ollama is not installed on this machine, so the local model has not run yet.
+
+Two runs used that mixed set: BM25 with raw rows, and the LLM with no search. Scores below are from this 50-question pilot. They are not the full results table.
+
+**BM25, raw rows.** Accuracy 0.66. Recall@k 0.65. Made-up numbers 0. Refusal on hard questions 1.00.
+
+- Lookup: 10/10 right. Search found the row every time. All 10 labeled `quoted`.
+- Compare: 4/10 right. Search found both rows on 6 questions. On those 6, the model answered, and 2 of those answers were wrong. When one row was missing, the model said `I don't know`.
+- Trend: 9/10 right. Search found both years every time. One answer had the wrong direction.
+- Aggregate: 0/10 right. Search never returned every year in the span, because `top_k` is 5 and a span is 8 to 12 years. The model said `I don't know` every time, so it did not invent a mean.
+- Unanswerable: 10/10 said `I don't know`. Search still returned later years for that country, and the model refused.
+
+**LLM with no search.** Accuracy 0.34. Made-up numbers 0. Refusal on hard questions 1.00. Lookup and aggregate all refused. Compare 4/10 right. Trend 3/10 right. The model did not invent lookup numbers from memory on this slice. Some compare and trend answers were still right with no rows.
+
+**Scoring fix from the pilot.** The no-search model sometimes wrote `I don't know.` with a period. That is the same refusal. Scoring now treats a trailing period as `I don't know`. Later runs also strip that period before saving the answer.
+
+**What this pilot does not cover.** Storage B and C, dense search, hybrid search, the reranker, energy, AI models, and the local model. Those wait for the full grid. The code-tool baseline stays out of the comparison.
+
+### Full grid runs locally
+
+The first local start completed CO₂ storage A for BM25, dense, and hybrid, then stopped during hybrid + reranker. Those files are a partial run, not the results table.
+
+Day 9 is `python run.py --all --resume`. Configs still default to CO₂. `--dataset` repeats the same storage and search on energy and AI models. The official scores are `results/grid_metrics.csv` and the per-run `*_metrics.csv` files.
+
 ## Day 10 — Wrong answers
 
 30–50 wrong answers, grouped by cause, each group with one real example. This is the source for report section 5.
