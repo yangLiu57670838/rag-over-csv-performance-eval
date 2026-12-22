@@ -134,7 +134,7 @@ Each dataset is searched in its own index. See Day 3.
 
 On the lookup `What was Hungary's flaring CO2 per person in 2003?`, BM25 ranked `Hungary|2003` first for both storage A and storage B, with `top_k` 5. Storage C has one chunk, so every question retrieves `metadata`.
 
-`src/rag/10_generate.py` keeps the negative prompt and now calls either the API model (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL`) or Ollama (`model: ollama`). The API key is read from the environment, or from the repo-root `.env` file. `.env` is gitignored. The reranker is still unbuilt.
+`src/rag/10_generate.py` keeps the negative prompt and now calls either the API model (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL`) or Ollama (`model: ollama`). The API key is read from the environment, or from the repo-root `.env` file. `.env` is gitignored.
 
 One question now runs end to end. `python run.py --config configs/a_bm25.yaml --question-id q0001` retrieved `Hungary|2003` first and the model answered `0.014465767`, which matches the gold value in `eval/questions.jsonl`. The run log is `results/a_bm25_answers.jsonl`.
 
@@ -145,6 +145,10 @@ On the lookup `What was Hungary's flaring CO2 per person in 2003?`, dense search
 **Hybrid search is the third path.** `src/rag/08_search_hybrid.py` runs BM25 and dense search for the same question, then merges the two lists. BM25 scores and cosine scores are on different scales, so the merge uses reciprocal rank fusion: each list votes `1 / (60 + rank)`. Each method first returns a wider candidate list, `max(top_k * 4, 20)`, and the merge keeps `top_k`. A row found by both methods gets both votes. The question is not rewritten. `run.py --config configs/a_hybrid.yaml` builds the BM25 and FAISS indexes if they are missing.
 
 On the lookup `What was Hungary's flaring CO2 per person in 2003?`, hybrid search ranked `Hungary|2003` first for both storage A and storage B, with `top_k` 5. Storage C has one chunk, so every question retrieves `metadata`.
+
+**Hybrid + reranker is the fourth path.** `src/rag/09_rerank.py` takes the hybrid candidate list and rescores each question-chunk pair with `BAAI/bge-reranker-base`. Hybrid first returns `max(top_k * 4, 20)` rows, then the reranker keeps `top_k`. The question is not rewritten. The reranker stays after search, as `prd.md` requires. `run.py --config configs/a_hybrid_rerank.yaml` runs this path when `rerank: true`.
+
+On the lookup `What was Hungary's flaring CO2 per person in 2003?`, the reranker ranked `Hungary|2003` first for both storage A and storage B, with `top_k` 5. Storage C has one chunk, so every question retrieves `metadata`.
 
 **No vector database.** Dense search only needs the chunk embeddings and a local similarity search. `src/rag/04_embed_chunks.py` embeds every chunk with BGE and saves that matrix. At question time the same model embeds the original question, and search ranks the stored vectors. The largest index is about 8,000 CO₂ rows, so the matrix fits in memory and a full scan is cheap. `prd.md` names FAISS as the local nearest-neighbour tool for that ranking. A hosted vector database is built to serve a large, changing corpus to many clients. This comparison rebuilds a small static index per dataset and storage mode, then searches it on the same machine. BM25 runs skip embeddings entirely.
 

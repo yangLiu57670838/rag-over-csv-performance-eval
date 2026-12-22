@@ -28,6 +28,7 @@
 #   python run.py --config configs/a_bm25.yaml --search-only --limit 1
 #   python run.py --config configs/a_dense.yaml --search-only --limit 1
 #   python run.py --config configs/a_hybrid.yaml --search-only --limit 1
+#   python run.py --config configs/a_hybrid_rerank.yaml --search-only --limit 1
 
 import argparse
 import importlib.util
@@ -122,14 +123,17 @@ def retrieve(config, question):
         ensure_chunks(dataset, storage)
         ensure_bm25(dataset, storage)
         ensure_dense(dataset, storage)
+        if config.get("rerank"):
+            rerank = _load_module("09_rerank.py", "rerank")
+            return rerank.search_dataset(question, dataset, storage, top_k)
         search_hybrid = _load_module("08_search_hybrid.py", "search_hybrid")
-        hits = search_hybrid.search_dataset(question, dataset, storage, top_k)
+        return search_hybrid.search_dataset(question, dataset, storage, top_k)
     else:
         raise NotImplementedError(
             f"search {search!r} is not wired yet. Wired paths: bm25, dense, hybrid."
         )
     if config.get("rerank"):
-        raise NotImplementedError("rerank is not wired yet. Use a config with rerank: false.")
+        raise NotImplementedError("rerank runs only after hybrid search.")
     return hits
 
 
