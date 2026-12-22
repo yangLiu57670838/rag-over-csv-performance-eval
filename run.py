@@ -27,6 +27,7 @@
 # First checks, without an LLM call:
 #   python run.py --config configs/a_bm25.yaml --search-only --limit 1
 #   python run.py --config configs/a_dense.yaml --search-only --limit 1
+#   python run.py --config configs/a_hybrid.yaml --search-only --limit 1
 
 import argparse
 import importlib.util
@@ -116,10 +117,20 @@ def retrieve(config, question):
         ensure_chunks(dataset, storage)
         ensure_dense(dataset, storage)
         search_dense = _load_module("07_search_dense.py", "search_dense")
-        return search_dense.search_dataset(question, dataset, storage, top_k)
-    raise NotImplementedError(
-        f"search {search!r} is not wired yet. Wired paths: bm25, dense."
-    )
+        hits = search_dense.search_dataset(question, dataset, storage, top_k)
+    elif search == "hybrid":
+        ensure_chunks(dataset, storage)
+        ensure_bm25(dataset, storage)
+        ensure_dense(dataset, storage)
+        search_hybrid = _load_module("08_search_hybrid.py", "search_hybrid")
+        hits = search_hybrid.search_dataset(question, dataset, storage, top_k)
+    else:
+        raise NotImplementedError(
+            f"search {search!r} is not wired yet. Wired paths: bm25, dense, hybrid."
+        )
+    if config.get("rerank"):
+        raise NotImplementedError("rerank is not wired yet. Use a config with rerank: false.")
+    return hits
 
 
 def run_one(config, item, search_only):

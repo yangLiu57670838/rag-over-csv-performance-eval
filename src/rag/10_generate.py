@@ -16,6 +16,7 @@
 #   3. The original question.
 #
 # API model: OPENAI_API_KEY, optional OPENAI_BASE_URL and OPENAI_MODEL.
+# These can live in the repo-root .env file. That file is gitignored.
 # Local model: Ollama, optional OLLAMA_MODEL (default llama3.2).
 
 import json
@@ -23,6 +24,10 @@ import os
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ENV_PATH = ROOT / ".env"
 
 # Refusal scoring looks for this exact string (see 13_evaluate.py).
 REFUSAL = "I don't know"
@@ -71,12 +76,28 @@ def _clean_answer(text):
     return str(text or "").strip()
 
 
+def load_env(path=ENV_PATH):
+    """Load KEY=VALUE lines from .env. Existing environment values win."""
+    if not path.exists():
+        return
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip("'").strip('"')
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
 def _call_api(system_prompt, user_message):
+    load_env()
     api_key = os.environ.get("OPENAI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError(
             "model is api, but OPENAI_API_KEY is not set. "
-            "Set the key, or run with model: ollama."
+            "Put it in .env, or run with model: ollama."
         )
     base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
     model_name = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
@@ -114,6 +135,7 @@ def _call_api(system_prompt, user_message):
 
 
 def _call_ollama(system_prompt, user_message):
+    load_env()
     try:
         import ollama
     except ImportError as exc:
