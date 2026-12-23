@@ -278,7 +278,23 @@ Day 10 reads 30–50 wrong answers from the `*_eval.csv` files and groups them b
 
 ## Day 10 — Wrong answers
 
-30–50 wrong answers, grouped by cause, each group with one real example. This is the source for report section 5.
+The mixed reading list is `paper/final_run_50_mistakes.md` (46 wrong answers). The cause groups are in `paper/final_run_causes.md`. Unanswerable questions had 0 mistakes in the whole grid, so none are listed.
+
+| Cause | Count |
+|---|---:|
+| Had both rows, still compared or trended wrong | 10 |
+| Copied the wrong cell | 7 |
+| Search missed a needed row, then refused | 6 |
+| Had the rows, still said I don't know | 5 |
+| Average needs more rows than search returns | 4 |
+| Storage C: no numbers were stored | 4 |
+| No search: guessed with no rows | 4 |
+| No search: refused with no rows | 3 |
+| Scorer could not read the answer form | 2 |
+| Used a similar wrong row | 1 |
+| **Total** | **46** |
+
+Lookup often fails after search already found the right row. Compare and trend often fail even when both needed rows are present. Average fails mainly because `top_k` is 5 and a country-year span is 8 to 12 years. Storage C refused when the numbers were never stored. Grid-wide scores still come from `results/grid_metrics.csv`. Report section 5 quotes one real example per cause.
 
 ## Decisions that differ from the plan
 
@@ -292,8 +308,13 @@ The labels exist so a right number can be traced. `quoted` is a cell from search
 
 ## Limits
 
-What was actually run: datasets, models, question types, and what was left out.
+What was actually run: 370 questions, three datasets, 13 configs, `gpt-4o-mini`, `top_k` 5, seed 0. The local Ollama model was not run. A code tool or table agent was not run. Many questions still follow a template. The Day 10 sample is 46 wrong answers, not every wrong row.
 
 ## Points the report should keep
 
 Findings, caveats, and sentences worth using in the intro or the conclusion. Check every number against `results/` before it goes into `report.md`.
+
+- Storage B lookup accuracy is 1.000 on energy for every search method. Storage A energy lookup is 0.800 to 0.875, with the right row found and the wrong cell copied.
+- Aggregate accuracy is 0.000 for every setup. Country-year aggregate recall@5 is 0.000. On AI models, B hybrid + reranker aggregate recall is 0.625, and the model still refused all 16.
+- Storage C made-up rate is 0.000. Unanswerable accuracy is 1.000 on every run.
+- No-retrieval lookup accuracy is 0.000. AI no-retrieval made-up rate is 0.100.
