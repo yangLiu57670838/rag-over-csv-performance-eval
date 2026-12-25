@@ -4,13 +4,101 @@ Research report. Every score below comes from `results/grid_metrics.csv` or the 
 
 ## 1. Intro
 
-Retrieve-then-read RAG searches a store of text, then asks a language model to answer from the hits. That pipeline works when the needed fact sits in a retrieved passage. Statistical tables are a harder case. A lookup needs one cell. A comparison needs two rows. An average needs every row in a span. The way each row is stored can also change both search and reading.
-
-A classic CSV-RAG trap is the column header. Table headers are often terse codes or abbreviations, such as `temperature_change_from_n2o` or `electricity_carbon_intensity_gco2eq_per_kwh`. The question uses a plain phrase, such as “warming from nitrous oxide” or “carbon intensity of electricity.” A raw-row chunk keeps the code. A sentence chunk names the field in words. That gap can make a retrieved row hard to read, even after search has found it.
+This study tests retrieve-then-read RAG on statistical tables. Search returns stored row text, and a language model answers from those hits. The research topic is whether that pipeline can answer numeric questions, and whether the way each row is stored changes the result.
 
 The research question is:
 
 > Can RAG answer numeric questions about statistical datasets correctly, and how does the way we store each row change the result?
+
+**Datasets.** Three tables were downloaded on 2026-12-22. Years before 1990 are dropped. Country tables keep rows with an ISO alpha-3 code, so continents, income groups, and world totals are left out. Each dataset has its own index. A CO₂ question searches only CO₂ chunks. The reasons below follow the Day 3 notes in `paper/record_notes_for_report.md`.
+
+**OWID CO₂.** This is the main table. Each row is one country in one year. A lookup names that pair, which matches one chunk. An average across years needs many rows, and top-k search can miss some of them. That split is the hypothesis: retrieval can work for a single cell, and it can fail when the answer needs a span of years. Headline columns such as CO₂, CO₂ per person, population, and GDP are dropped, so a lookup is less likely to be answered from memory. Source: [https://catalog.ourworldindata.org/emissions/owid_co2/](https://catalog.ourworldindata.org/emissions/owid_co2/). File: [https://catalog.ourworldindata.org/garden/emissions/2026-11-10/owid_co2/owid_co2.csv](https://catalog.ourworldindata.org/garden/emissions/2026-11-10/owid_co2/owid_co2.csv). Version 2026-11-10. After filtering: 8,028 rows, 223 countries, 1990–2025.
+
+Columns used:
+
+- `country`: country name
+- `year`: year of the row
+- `methane_per_capita`: methane per person, including land use
+- `nitrous_oxide_per_capita`: nitrous oxide per person, including land use
+- `cement_co2`: yearly CO₂ from cement
+- `cement_co2_per_capita`: yearly cement CO₂ per person
+- `flaring_co2_per_capita`: yearly CO₂ from gas flaring, per person
+- `land_use_change_co2_per_capita`: yearly CO₂ from land-use change, per person
+- `share_global_cement_co2`: share of world cement CO₂ that year
+- `temperature_change_from_n2o`: warming from this country's nitrous oxide
+
+**Notable AI models.** This is the second table shape. Each row is one model. A question names the model and asks for one number, or compares two models. The shape is not country by year, so it checks whether the result depends on that shape. The file is the Epoch AI notable-models CSV behind the OWID chart. Years before 1990 are dropped. Source: [https://ourworldindata.org/grapher/notable-ai-models](https://ourworldindata.org/grapher/notable-ai-models). File: [https://epoch.ai/data/notable_ai_models.csv](https://epoch.ai/data/notable_ai_models.csv). After filtering: 1,076 models, 1990–2026.
+
+Columns used:
+
+- `model`: model name
+- `publication_year`: year the model was published
+- `organization`: organization that built the model
+- `domain`: field, such as language or vision
+- `country`: country of the organization
+- `parameters`: number of parameters
+- `training_compute_flop`: compute used to train the model
+- `citations`: citations recorded for the model
+
+The numeric fields kept are parameters, training compute, and citations. Those columns have enough filled cells to score later.
+
+**OWID energy.** This is the extra country-year check. It has the same country-by-year shape as CO₂, on a different topic. Headline totals such as total energy per person, population, and GDP are left out. Years from 1990 on. Source: [https://catalog.ourworldindata.org/energy/owid_energy/](https://catalog.ourworldindata.org/energy/owid_energy/). File: [https://catalog.ourworldindata.org/garden/energy/2026-09-10/owid_energy/owid_energy.csv](https://catalog.ourworldindata.org/garden/energy/2026-09-10/owid_energy/owid_energy.csv). Version 2026-09-10. After filtering: 7,731 rows, 220 countries, 1990–2025.
+
+Columns used:
+
+- `country`: country name
+- `year`: year of the row
+- `coal_production_per_capita_kwh`: coal produced per person
+- `gas_production_per_capita_kwh`: gas produced per person
+- `oil_production_per_capita_kwh`: oil produced per person
+- `hydro_electricity_per_capita_kwh`: hydropower electricity per person
+- `nuclear_electricity_per_capita_kwh`: nuclear electricity per person
+- `other_renewables_excluding_bioenergy_electricity_per_capita_kwh`: electricity from other renewables, excluding bioenergy, per person
+- `electricity_carbon_intensity_gco2eq_per_kwh`: greenhouse gases per unit of generated electricity
+- `electricity_net_imports_twh`: electricity imports minus exports
+
+**Search methods.** The same chunks are searched four ways. BM25 matches keywords on the chunk text. Dense search embeds the question and the chunks with `BAAI/bge-small-en-v1.5`, then runs nearest-neighbour search. Hybrid search runs both and merges the hit lists. Hybrid search plus a reranker then rescores each question-chunk pair with `BAAI/bge-reranker-base`, a BGE cross-encoder that reads the question and one chunk together. `top_k` is 5. The question is not rewritten before search. A no-retrieval baseline asks the model the original question with no chunks.
+
+**Chunking.** One table row is one chunk for storage A and storage B. The same table is stored three ways. Only the text changes.
+
+- **A. Raw row.** Title, then the column header once, then the cells.
+- **B. Sentence.** Same title, then one sentence that states every filled value.
+- **C. Metadata only.** One description of the dataset: what it covers and the column names, with no numbers.
+
+Storage A, Hungary 2003:
+
+```
+Hungary, 2003
+country, year, methane_per_capita, nitrous_oxide_per_capita, cement_co2, cement_co2_per_capita, flaring_co2_per_capita, land_use_change_co2_per_capita, share_global_cement_co2, temperature_change_from_n2o
+Hungary, 2003, 1.076788, 0.6314969, 1.411835, 0.13966161, 0.014465767, -0.25516507, 0.1652683, 0.00025770176
+```
+
+Storage B, the same row:
+
+```
+Hungary, 2003
+In 2003, Hungary's methane per person was 1.076788 tonnes of CO2-equivalent per person, its nitrous oxide per person was 0.6314969 tonnes of CO2-equivalent per person, its cement CO2 was 1.411835 million tonnes, its cement CO2 per person was 0.13966161 tonnes per person, its flaring CO2 per person was 0.014465767 tonnes per person, its land-use change CO2 per person was -0.25516507 tonnes per person, its share of world cement CO2 was 0.1652683 percent, and its warming from nitrous oxide was 0.00025770176 degrees Celsius.
+```
+
+Storage C, the CO₂ dataset:
+
+```
+This dataset covers emissions by country and year.
+Columns: country, year, methane_per_capita, nitrous_oxide_per_capita, cement_co2, cement_co2_per_capita, flaring_co2_per_capita, land_use_change_co2_per_capita, share_global_cement_co2, temperature_change_from_n2o.
+This description stores no cell values.
+```
+
+**Benchmark generation.** Questions are built by `src/make_questions.py` from the filtered CSVs. Gold answers are computed with pandas. About 20% of the questions are rewritten by hand so they do not all follow the same template. The five types, each with one example from `eval/questions.jsonl`, are:
+
+- **Lookup.** One row, one number. `What was Hungary's flaring CO2 per person in 2003?` Answer: `0.014465767`. Row needed: `Hungary|2003`.
+- **Compare.** Two rows in the same year, or two models. The answer is the name of the larger one. `Which country had the higher land-use change CO2 per person in 2005, Sri Lanka or Thailand?` Answer: `Thailand`. Rows needed: `Sri Lanka|2005`, `Thailand|2005`.
+- **Trend.** One country, one column, two years at least 5 years apart. The answer is `up` or `down`. `Did Norway's methane per person go up or down from 2011 to 2017?` Answer: `down`. Rows needed: `Norway|2011`, `Norway|2017`.
+- **Aggregate.** Many rows, one mean. `What was the average cement CO2 per person of Myanmar from 2018 to 2025?` Answer: `0.04962238975`. Rows needed: every Myanmar row from 2018 through 2025.
+- **Unanswerable.** The table does not hold the value. `What was Guinea-Bissau's flaring CO2 per person in 1850?` Answer: `I don't know`.
+
+Retrieve-then-read RAG works when the needed fact sits in a retrieved passage. Statistical tables are a harder case. A lookup needs one cell. A comparison needs two rows. An average needs every row in a span. The way each row is stored can also change both search and reading.
+
+A classic CSV-RAG trap is the column header. Table headers are often terse codes or abbreviations, such as `temperature_change_from_n2o` or `electricity_carbon_intensity_gco2eq_per_kwh`. The question uses a plain phrase, such as “warming from nitrous oxide” or “carbon intensity of electricity.” A raw-row chunk keeps the code. A sentence chunk names the field in words. That gap can make a retrieved row hard to read, even after search has found it.
 
 The hypothesis was that turning rows into sentences helps simple lookups; that every RAG setup, including hybrid search and a reranker, fails on questions that need many rows; that a no-retrieval run shows what the model already remembers; and that a metadata-only store shows whether the model invents a number when the cells were never stored.
 
@@ -40,27 +128,55 @@ The gap is a grid over storage format and search method, with gold answers from 
 
 ## 3. Setup
 
-**Data.** Three OWID tables were downloaded on 2026-12-22. Years before 1990 were dropped. Country tables keep rows with an ISO alpha-3 code.
+Datasets, chunking, and search methods are described in section 1. Hashes and download URLs are in `data/README.md`. One table row is one chunk for storage A and B, so recall@k can still check the source row. Hybrid search merges BM25 and dense lists with reciprocal rank fusion. Hybrid first returns `max(top_k * 4, 20)` rows, then `BAAI/bge-reranker-base` keeps `top_k`. The reranker stays after search.
 
-| Dataset | Shape | Version | Filtered rows | Questions |
-|---|---|---|---:|---:|
-| OWID CO₂ | country × year | 2026-11-10 | 8,028 | 180 |
-| OWID energy | country × year | 2026-09-10 | 7,731 | 100 |
-| Notable AI models | one row per model | Epoch CSV snapshot | 1,076 | 90 |
+**Questions.** `src/make_questions.py` wrote 370 questions with seed 0: 150 lookup, 66 compare, 46 trend, 62 aggregate, and 46 unanswerable. Gold answers come from the filtered CSVs. 74 questions (20%) use an alternate phrasing. A country-year aggregate asks for a mean over a complete span of 8 to 12 years. An AI aggregate averages one metric over the models from one organization in one publication year. Unanswerable country-year questions ask for 1850. Unanswerable AI questions name a model that is not in the table. AI models have no trend questions, because each model is one row.
 
-CO₂ is the main table. Energy is the extra country-year check. AI models test a different shape. Headline columns such as CO₂ per person, population, GDP, and total energy per person were dropped, so a lookup is less likely to be answered from memory. Column lists, hashes, and download URLs are in `data/README.md`. Each dataset has its own index. A CO₂ question searches only CO₂ chunks.
+The full grid used the same 370 questions for every RAG search method. Storage A, B, and C each ran that same set. Counts below are from `eval/questions.jsonl` and match the `n` column in `results/grid_metrics.csv`. The no-retrieval baseline used the same question counts on each dataset.
 
-**Chunking.** One table row is one chunk for storage A and storage B. A group of years would put a whole span in one hit, and recall@k could no longer check the source row. Storage A writes the title (`country, year`, or the model name), the header once, then the cells. Those headers keep the CSV codes, including `n2o`, `gco2eq`, and `twh`. Storage B uses the same title and writes one sentence with every filled value, so the asked field appears in words. Storage C is one description per dataset: column names, and no cell values.
-
-**Questions.** `src/make_questions.py` wrote 370 questions with seed 0: 150 lookup, 66 compare, 46 trend, 62 aggregate, and 46 unanswerable. Gold answers come from the filtered CSVs. 74 questions (20%) use an alternate phrasing. Lookup asks for one cell. Compare asks which of two countries, or two models, is larger. Trend asks whether a value went up or down between two years at least 5 years apart. A country-year aggregate asks for a mean over a complete span of 8 to 12 years. An AI aggregate averages one metric over the models from one organization in one publication year. Unanswerable country-year questions ask for 1850. Unanswerable AI questions name a model that is not in the table. AI models have no trend questions, because each model is one row.
-
-**Search.** The same chunks were searched four ways: BM25, dense search with `BAAI/bge-small-en-v1.5`, hybrid search with reciprocal rank fusion, and hybrid search plus `BAAI/bge-reranker-base`. `top_k` is 5. The question is not rewritten before search. Each dataset is searched in its own index.
+| Search method | Dataset | Total | Lookup | Compare | Trend | Aggregate | Unanswerable |
+|---|---|---:|---:|---:|---:|---:|---:|
+| BM25 | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| BM25 | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| BM25 | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| BM25 | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+| Dense | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| Dense | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| Dense | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| Dense | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+| Hybrid | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| Hybrid | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| Hybrid | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| Hybrid | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
+| Hybrid + reranker | CO₂ | 180 | 70 | 30 | 30 | 30 | 20 |
+| Hybrid + reranker | Energy | 100 | 40 | 16 | 16 | 16 | 12 |
+| Hybrid + reranker | AI models | 90 | 40 | 20 | 0 | 16 | 14 |
+| Hybrid + reranker | All datasets | 370 | 150 | 66 | 46 | 62 | 46 |
 
 **Baseline and control.** The no-retrieval baseline asks `gpt-4o-mini` the original question with no chunks. Storage C is the control for made-up numbers. It is a RAG setup, not a second baseline.
 
-**Model and prompt.** Every saved answer used `gpt-4o-mini`. The local Ollama model was not run. RAG runs, including storage C, use a negative prompt: use only the retrieved rows, do not invent a value, and answer `I don't know` if a needed row is missing or the context has no numbers. The no-retrieval run does not use that prompt.
+**Model and prompt.** Every saved answer used `gpt-4o-mini`. That is the default API model in `src/rag/10_generate.py` and `.env.example`. The plan named one API model and one small local model via Ollama. Ollama was not installed on the machine that ran the grid, so the API model ran every saved answer. The Day 9 notes record the same choice: seed 0, `top_k` 5, and `gpt-4o-mini` on the pilot and on the full grid.
 
-**Metrics.** A number is right if it is within 1% of the gold value. Names and `up` / `down` use exact match after case-folding. Unanswerable questions must say `I don't know`. Recall@k asks whether search returned every needed row. Made-up numbers count a numeric answer when the needed rows were missing, the table stored no numbers, the question cannot be answered, or the model had no rows. Refusal is the share of unanswerable questions that got `I don't know`. The draft is scored as written. There is no second LLM check. The checker reads the first number in a numeric answer, and trend matching keeps a trailing period. Two no-retrieval answers, `220 million` and `Down.`, match the gold meaning and are still marked wrong. Those two scoring-form misses stay in the official `results/` files. They are left out of the RAG and model-error findings below.
+Retrieval uses two further models. Dense search embeds chunks and questions with `BAAI/bge-small-en-v1.5`. Hybrid search plus a reranker then rescores each question-chunk pair with `BAAI/bge-reranker-base`. That reranker is the model named in `src/rag/09_rerank.py`.
+
+`gpt-4o-mini` is the cheaper API model used here because the comparison is large. The full grid is 13 configs on 3 datasets: 39 runs and 4,810 answers. `prd.md` lists API cost as a risk and asks for a 50-question test first. The notes record that pilot: 10 questions of each type, still on `gpt-4o-mini`. After the pilot, the same model ran the full grid. Using one model on every setup also keeps the comparison about storage and search. A stronger model would mix a second change into that grid. Claude Opus 5.5 later answered two sample items correctly. Those checks sit outside `results/`.
+
+RAG runs, including storage C, use a negative prompt: use only the retrieved rows, do not invent a value, and answer `I don't know` if a needed row is missing or the context has no numbers. The no-retrieval run does not use that prompt.
+
+**Metrics.** Each run is scored as written. The model answer is checked against the gold answer. Scores are saved per question, then averaged overall and by question type. The no-retrieval run and every RAG run share the answer scores. RAG runs also score search.
+
+| Metric | What it checks | LLM | RAG |
+|---|---|---|---|
+| Accuracy | The answer is right | Yes | Yes |
+| Made-up numbers | A number was given with no rows to back it | Yes | Yes |
+| Refusal | Unanswerable questions get `I don't know` | Yes | Yes |
+| Cost and speed | Tokens and seconds | Yes | Yes |
+| Recall@k | Search found every needed row | — | Yes |
+| Answer labels | Where the RAG answer came from | — | Yes |
+
+A number is right if it is within 1% of the gold value. Names and `up` / `down` use exact match after case-folding. Unanswerable questions must say `I don't know`. Recall@k asks whether search returned every needed row. Made-up numbers count a numeric answer when the needed rows were missing, the table stored no numbers, the question cannot be answered, or the model had no rows. Refusal is the share of unanswerable questions that got `I don't know`. There is no second LLM check. The checker reads the first number in a numeric answer, and trend matching keeps a trailing period. Two no-retrieval answers, `220 million` and `Down.`, match the gold meaning and are still marked wrong. Those two scoring-form misses stay in the official `results/` files. They are left out of the RAG and model-error findings below.
+
+Answer labels are RAG only. `quoted` means a lookup found the right row and the number matches. `computed` means a compare, trend, or average had every needed row; the answer can still be wrong. `ungrounded` means an answer was given, but the needed rows were not all there, or the table stored no numbers. `refusal` means the answer is `I don't know`.
 
 The full grid ran 13 configs on 3 datasets: 39 runs and 4,810 answers. Official scores are in `results/grid_metrics.csv`.
 
@@ -156,6 +272,14 @@ Finding the rows is still not enough for an average. On AI models, B hybrid + re
 
 **Cost.** Mean time per question is about 1 second for every setup. Mean prompt tokens are about 113 with no retrieval, about 297 for storage C, and about 816 to 890 for storage A and B. Storage B completions are longer, because a quoted sentence often includes the unit.
 
+![OpenAI token usage on 22 Dec 2026 UTC](open-ai-cost.png)
+
+**Figure 4.** OpenAI usage for this experiment on 22 Dec 2026 UTC. Input tokens: 3,533,564, all uncached. Output tokens: 20,053. Cached input tokens, cache-write input tokens, and audio tokens are 0. Source: `open-ai-cost.png`.
+
+The official scored grid in `results/` records 2,986,486 prompt tokens and 17,659 completion tokens across the 4,810 saved answers. The dashboard total for that UTC day is higher, so it also covers other calls on the same key, such as the pilot and resumed runs. The screenshot records token volume. It does not show a dollar total.
+
+The cost result is that this grid is input-heavy. Retrieve-then-read RAG sends the question plus the retrieved row text, so most tokens are prompt tokens. Completions stay short because the model is asked to reply with the answer only. No input tokens were cached on this day. Using `gpt-4o-mini` kept a 39-run comparison of this size runnable after the 50-question pilot.
+
 ## 5. Error analysis
 
 A mixed sample of 46 wrong answers was read by hand. The sample covers all three datasets, storage A, B, and C, the no-retrieval baseline, and all four search methods. Unanswerable questions had 0 mistakes in the whole grid, so none are in the sample. The full reading list is `paper/final_run_50_mistakes.md`. The cause groups are in `paper/final_run_causes.md`. Grid-wide scores still come from `results/`.
@@ -243,7 +367,7 @@ The sample supports a bounded reading. Lookup can fail after search succeeds. Co
 
 The benchmark has 370 questions on three tables. Many questions still follow a template, even after 74 rewrites. The questions name the country and year, or the model, in plain words.
 
-Only `gpt-4o-mini` was run. The plan also named a small local model via Ollama. Ollama was not installed on the machine that ran the grid.
+Only `gpt-4o-mini` was run. The plan also named a small local model via Ollama. Ollama was not installed on the machine that ran the grid. The cheaper API model made the 4,810-answer grid feasible after the 50-question pilot. The scores therefore describe this small model. They do not show whether a stronger API model would repair the reading misses in section 5.
 
 `top_k` is 5, one table row is one chunk, and search uses no metadata filter. Those choices are part of the coverage result. A compare can lose the second country. A country-year mean of 8 to 12 years cannot fit in the hit list.
 
@@ -265,11 +389,13 @@ The same pipeline does not answer averages. On country-year tables, search never
 
 What this comparison does not show is whether a larger `top_k`, a metadata filter, a country-level chunk, a local model, a stronger API model, or a code tool would change the average or the reading misses. Those runs were not part of the grid. The two scoring-form misses stay in `results/` and stay out of this finding.
 
+On cost, the OpenAI dashboard for 22 Dec 2026 UTC records 3,533,564 input tokens and 20,053 output tokens, with no cached input. The scored grid itself used 2,986,486 prompt tokens and 17,659 completion tokens. Most of the API volume is retrieved context, and the short answers keep output small. That token pattern is why a cheaper model such as `gpt-4o-mini` was enough to finish the grid.
+
 ## AI acknowledgement
 
 **Writing.** Generative AI was used to structure and revise this report.
 
-**Figures.** The charts in this report were drawn with matplotlib from `results/grid_metrics.csv`. They are not AI-generated images. No decorative or illustrative AI images are used.
+**Figures.** The result charts in this report were drawn with matplotlib from `results/grid_metrics.csv`. Figure 4 is a screenshot of the OpenAI usage dashboard in `open-ai-cost.png`. These figures are not AI-generated images. No decorative or illustrative AI images are used.
 
 **Code.** Code in this repo was fast delivered with AI assistance. The author designed the storage modes, search methods, the no-retrieval baseline, the questions, and the metrics. Generated code was reviewed against the run logs and the finished grid.
 
